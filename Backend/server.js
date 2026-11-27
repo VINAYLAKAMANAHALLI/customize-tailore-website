@@ -7,28 +7,57 @@ dotenv.config();
 
 const app = express();
 
+// Middleware
 app.use(cors());
 app.use(express.json());
 
+// Health check
 app.get("/", (req, res) => {
-  res.send("Tailor Management API Running");
+  res.json({
+    message: "Omkar Tailoring API Running",
+    status: "OK",
+    timestamp: new Date().toISOString(),
+  });
 });
 
-// import customerRoutes from "./routes/customerRoutes.js";
-import orderRoutes from "./routes/orderRoutes.js";
+// ========== IMPORT ROUTES ==========
 import authRoutes from "./routes/authRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
+import galleryRoutes from "./routes/galleryRoutes.js";
+import bannerRoutes from "./routes/bannerRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 
-app.use("/api/auth", authRoutes);
-app.use("/api/customers", customerRoutes);
-app.use("/api/orders", orderRoutes);
-// app.use("/api/customers", customerRoutes);
+// ========== USE ROUTES ==========
+app.use("/api/auth", authRoutes);           // Login/Register
+app.use("/api/customers", customerRoutes);  // Admin - manage customers
+app.use("/api/orders", orderRoutes);        // Admin - manage orders
+app.use("/api/gallery", galleryRoutes);     // Upload/manage gallery images
+app.use("/api/banners", bannerRoutes);      // Upload/manage banners
+app.use("/api/reviews", reviewRoutes);      // Submit/approve reviews
+app.use("/api/contact", contactRoutes);     // Contact inquiries
+
+// ========== ERROR HANDLER ==========
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({
+    message: "Something went wrong!",
+    error: process.env.NODE_ENV === "development" ? err.message : undefined,
+  });
+});
+
+// ========== DB CONNECTION & START SERVER ==========
+const PORT = process.env.PORT || 5000;
+
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
-    console.log("MongoDB Connected");
-    app.listen(5000, () => {
-      console.log("Server running on port 5000");
+    console.log("✅ MongoDB Connected");
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
     });
   })
-  .catch((err) => console.log(err));
+  .catch((err) => {
+    console.error("❌ MongoDB Connection Error:", err.message);
+  });
