@@ -28,6 +28,7 @@ import galleryRoutes from "./routes/galleryRoutes.js";
 import bannerRoutes from "./routes/bannerRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 
 // ========== USE ROUTES ==========
 app.use("/api/auth", authRoutes);           // Login/Register
@@ -37,6 +38,7 @@ app.use("/api/gallery", galleryRoutes);     // Upload/manage gallery images
 app.use("/api/banners", bannerRoutes);      // Upload/manage banners
 app.use("/api/reviews", reviewRoutes);      // Submit/approve reviews
 app.use("/api/contact", contactRoutes);     // Contact inquiries
+app.use("/api/settings", settingsRoutes);   // Public read / Admin update shop settings
 
 // ========== ERROR HANDLER ==========
 app.use((err, req, res, next) => {

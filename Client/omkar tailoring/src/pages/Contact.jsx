@@ -7,11 +7,14 @@ import {
   FaMapMarkerAlt,
   FaClock,
   FaWhatsapp,
+  FaExternalLinkAlt,
 } from "react-icons/fa";
+import { useSettings } from "../context/SettingsContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const Contact = () => {
+  const { settings } = useSettings();
   const [form, setForm] = useState({ name: "", phone: "", message: "" });
   const [loading, setLoading] = useState(false);
 
@@ -39,34 +42,44 @@ const Contact = () => {
     }
   };
 
+  const cleanPhone = (settings.phone || "").replace(/\s+/g, "");
+  const cleanWhatsapp = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
+  const mapsSearchUrl = settings.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address)}`
+    : "";
+
   const contactInfo = [
     {
       icon: <FaMapMarkerAlt className="text-amber-400 text-xl" />,
       title: "Visit Us",
-      text: "Vinay Nagar, Bangalore, Karnataka, India",
+      text: settings.address || "Address not configured yet",
+      link: mapsSearchUrl || undefined,
     },
     {
       icon: <FaPhone className="text-amber-400 text-xl" />,
       title: "Call Us",
-      text: "+91 98765 43210",
-      link: "tel:+919876543210",
+      text: settings.phone || "Not configured",
+      link: cleanPhone ? `tel:${cleanPhone}` : undefined,
+      isExternal: false,
     },
     {
       icon: <FaWhatsapp className="text-amber-400 text-xl" />,
       title: "WhatsApp",
-      text: "+91 98765 43210",
-      link: "https://wa.me/919876543210",
+      text: settings.whatsapp || settings.phone || "Not configured",
+      link: cleanWhatsapp ? `https://wa.me/${cleanWhatsapp}` : undefined,
+      isExternal: true,
     },
     {
       icon: <FaEnvelope className="text-amber-400 text-xl" />,
       title: "Email Us",
-      text: "info@omkartailors.com",
-      link: "mailto:info@omkartailors.com",
+      text: settings.email || "Not configured",
+      link: settings.email ? `mailto:${settings.email}` : undefined,
+      isExternal: false,
     },
     {
       icon: <FaClock className="text-amber-400 text-xl" />,
       title: "Working Hours",
-      text: "Mon - Sat: 9:00 AM - 8:00 PM",
+      text: settings.workingHours || "Mon - Sat: 10:00 AM - 8:00 PM",
     },
   ];
 
@@ -180,14 +193,64 @@ const Contact = () => {
                 ))}
               </div>
 
-              {/* Map placeholder */}
-              <div className="mt-8 rounded-xl overflow-hidden border border-gray-200">
-                <div className="bg-gray-100 h-56 flex items-center justify-center">
-                  <div className="text-center text-gray-400">
-                    <FaMapMarkerAlt className="text-4xl mx-auto mb-2" />
-                    <p className="text-sm">Google Map will be embedded here</p>
-                  </div>
+              {/* Quick Call & WhatsApp Buttons */}
+              {(cleanPhone || cleanWhatsapp) && (
+                <div className="flex flex-wrap gap-3 mt-6">
+                  {cleanPhone && (
+                    <a
+                      href={`tel:${cleanPhone}`}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors"
+                    >
+                      <FaPhone /> Call Now
+                    </a>
+                  )}
+                  {cleanWhatsapp && (
+                    <a
+                      href={`https://wa.me/${cleanWhatsapp}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-500 transition-colors"
+                    >
+                      <FaWhatsapp size={16} /> Chat on WhatsApp
+                    </a>
+                  )}
                 </div>
+              )}
+
+              {/* Map Embed or Placeholder */}
+              <div className="mt-8 rounded-xl overflow-hidden border border-gray-200">
+                {settings.mapEmbedUrl ? (
+                  <iframe
+                    src={settings.mapEmbedUrl}
+                    title={`${settings.shopName || "Omkar Ladies Tailors"} Location`}
+                    className="w-full h-64 border-0"
+                    loading="lazy"
+                    allowFullScreen
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                ) : (
+                  <div className="bg-gray-100 h-56 flex items-center justify-center p-6">
+                    <div className="text-center text-gray-500">
+                      <FaMapMarkerAlt className="text-4xl text-amber-500 mx-auto mb-2" />
+                      <p className="text-sm font-medium text-slate-700 mb-1">
+                        Google Map Embed Not Configured
+                      </p>
+                      <p className="text-xs text-gray-500 mb-3">
+                        Admins can add a Google Maps embed URL in Shop Settings.
+                      </p>
+                      {mapsSearchUrl && (
+                        <a
+                          href={mapsSearchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 hover:text-amber-700"
+                        >
+                          Open in Google Maps <FaExternalLinkAlt size={10} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

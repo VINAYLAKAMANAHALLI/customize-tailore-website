@@ -1,16 +1,46 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../../api/axios";
-import { FaPlus, FaTrash, FaEdit, FaTimes } from "react-icons/fa";
+import {
+  FaPlus,
+  FaTrash,
+  FaEdit,
+  FaTimes,
+  FaCopy,
+  FaWhatsapp,
+} from "react-icons/fa";
 
-const STATUSES = ["Pending", "In Progress", "Ready", "Delivered"];
+const STATUSES = ["Pending", "Cutting", "Stitching", "Ready", "Delivered"];
 
 const statusBadge = {
   Pending: "bg-yellow-100 text-yellow-800",
-  "In Progress": "bg-blue-100 text-blue-800",
+  Cutting: "bg-orange-100 text-orange-800",
+  Stitching: "bg-blue-100 text-blue-800",
   Ready: "bg-purple-100 text-purple-800",
   Delivered: "bg-emerald-100 text-emerald-800",
 };
+
+const DRESS_TYPE_PRESETS = [
+  "Normal Blouse",
+  "Lining Blouse",
+  "Padded Blouse",
+  "Bridal Blouse",
+  "Kurti",
+  "Salwar Suit",
+  "Lehenga",
+  "Saree Fall & Pico",
+  "Gown",
+  "Alteration",
+];
+
+const WORK_TYPE_PRESETS = [
+  "Normal Stitching",
+  "Aari / Maggam Work",
+  "Piping",
+  "Embroidery",
+  "Fall & Pico",
+  "Alteration",
+];
 
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -29,6 +59,10 @@ const AdminOrders = () => {
     status: "Pending",
     deliveryDate: "",
     notes: "",
+    isUrgent: false,
+    lining: false,
+    piping: false,
+    padded: false,
   });
 
   const fetchAll = async () => {
@@ -61,6 +95,10 @@ const AdminOrders = () => {
       status: "Pending",
       deliveryDate: "",
       notes: "",
+      isUrgent: false,
+      lining: false,
+      piping: false,
+      padded: false,
     });
     setEditingId(null);
     setShowForm(false);
@@ -118,6 +156,10 @@ const AdminOrders = () => {
       status: order.status || "Pending",
       deliveryDate: order.deliveryDate ? order.deliveryDate.slice(0, 10) : "",
       notes: order.notes || "",
+      isUrgent: Boolean(order.isUrgent),
+      lining: Boolean(order.lining),
+      piping: Boolean(order.piping),
+      padded: Boolean(order.padded),
     });
     setEditingId(order._id);
     setShowForm(true);
@@ -134,6 +176,60 @@ const AdminOrders = () => {
     }
   };
 
+  const buildTrackingMessage = (order) => {
+    const balance = order.balance ?? order.price - (order.advance || 0);
+    const delivery = order.deliveryDate
+      ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
+      : "To be confirmed";
+    const trackUrl = `${window.location.origin}/track-order`;
+
+    return [
+      `Hello ${order.customer?.name || "Customer"},`,
+      `Your tailoring order update:`,
+      `Order ID: ${order.orderId}`,
+      `Dress: ${order.dressType}`,
+      `Status: ${order.status}`,
+      `Delivery Date: ${delivery}`,
+      `Balance Due: ₹${balance}`,
+      `Track your order anytime: ${trackUrl}`,
+    ].join("\n");
+  };
+
+  const handleCopyTracking = async (order) => {
+    const msg = buildTrackingMessage(order);
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast.success("Tracking message copied!");
+    } catch (error) {
+      toast.error("Failed to copy tracking message");
+    }
+  };
+
+  const handleWhatsAppShare = (order) => {
+    const msg = buildTrackingMessage(order);
+    const rawPhone = order.customer?.phone || "";
+    const cleanPhone = rawPhone.replace(/\D/g, "");
+
+    if (!cleanPhone) {
+      toast("No customer phone — opening WhatsApp contact picker");
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(msg)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+      return;
+    }
+
+    const formattedPhone =
+      cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+
+    window.open(
+      `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
   const filteredOrders =
     statusFilter === "All"
       ? orders
@@ -145,7 +241,7 @@ const AdminOrders = () => {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Orders</h2>
           <p className="text-sm text-gray-500">
-            Track tailoring orders, payments, and delivery dates.
+            Track ladies tailoring orders, payments, delivery dates, and share tracking updates.
           </p>
         </div>
 
@@ -193,21 +289,37 @@ const AdminOrders = () => {
               ))}
             </select>
 
-            <input
-              type="text"
-              placeholder="Dress Type * (e.g. Blouse, Suit)"
-              value={form.dressType}
-              onChange={(e) => setForm({ ...form, dressType: e.target.value })}
-              className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-            />
+            <div>
+              <input
+                type="text"
+                list="dressTypeSuggestions"
+                placeholder="Dress Type * (e.g. Bridal Blouse)"
+                value={form.dressType}
+                onChange={(e) => setForm({ ...form, dressType: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              />
+              <datalist id="dressTypeSuggestions">
+                {DRESS_TYPE_PRESETS.map((preset) => (
+                  <option key={preset} value={preset} />
+                ))}
+              </datalist>
+            </div>
 
-            <input
-              type="text"
-              placeholder="Work Type (e.g. Aari, Stitching)"
-              value={form.workType}
-              onChange={(e) => setForm({ ...form, workType: e.target.value })}
-              className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-            />
+            <div>
+              <input
+                type="text"
+                list="workTypeSuggestions"
+                placeholder="Work Type (e.g. Aari / Maggam Work)"
+                value={form.workType}
+                onChange={(e) => setForm({ ...form, workType: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              />
+              <datalist id="workTypeSuggestions">
+                {WORK_TYPE_PRESETS.map((preset) => (
+                  <option key={preset} value={preset} />
+                ))}
+              </datalist>
+            </div>
 
             <select
               value={form.status}
@@ -248,11 +360,54 @@ const AdminOrders = () => {
 
             <input
               type="text"
-              placeholder="Notes / Measurements"
+              placeholder="Notes / Fitting Instructions"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
+          </div>
+
+          {/* Stitching Options Checkboxes */}
+          <div className="flex flex-wrap items-center gap-6 pt-1">
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-red-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.isUrgent}
+                onChange={(e) => setForm({ ...form, isUrgent: e.target.checked })}
+                className="w-4 h-4 accent-red-600 rounded"
+              />
+              Urgent Order
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.lining}
+                onChange={(e) => setForm({ ...form, lining: e.target.checked })}
+                className="w-4 h-4 accent-amber-500 rounded"
+              />
+              Lining
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.piping}
+                onChange={(e) => setForm({ ...form, piping: e.target.checked })}
+                className="w-4 h-4 accent-amber-500 rounded"
+              />
+              Piping
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.padded}
+                onChange={(e) => setForm({ ...form, padded: e.target.checked })}
+                className="w-4 h-4 accent-amber-500 rounded"
+              />
+              Padded
+            </label>
           </div>
 
           <div className="flex gap-3">
@@ -318,7 +473,12 @@ const AdminOrders = () => {
               {filteredOrders.map((order) => (
                 <tr key={order._id} className="hover:bg-gray-50">
                   <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
-                    {order.orderId}
+                    <div>{order.orderId}</div>
+                    {order.isUrgent && (
+                      <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold uppercase">
+                        Urgent
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 px-4">
                     <div className="font-medium text-slate-900">
@@ -335,6 +495,25 @@ const AdminOrders = () => {
                     <div className="text-xs text-gray-400">
                       {order.workType || "Standard"}
                     </div>
+                    {(order.lining || order.piping || order.padded) && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {order.lining && (
+                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                            Lining
+                          </span>
+                        )}
+                        {order.piping && (
+                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                            Piping
+                          </span>
+                        )}
+                        {order.padded && (
+                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                            Padded
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="py-3 px-4 text-slate-800">
                     ₹{order.price}
@@ -367,8 +546,25 @@ const AdminOrders = () => {
                       ))}
                     </select>
                   </td>
-                  <td className="py-3 px-4 text-right space-x-3">
+                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
                     <button
+                      type="button"
+                      onClick={() => handleCopyTracking(order)}
+                      className="text-slate-600 hover:text-slate-900"
+                      title="Copy Tracking Message"
+                    >
+                      <FaCopy className="inline" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleWhatsAppShare(order)}
+                      className="text-emerald-600 hover:text-emerald-800"
+                      title="Share via WhatsApp"
+                    >
+                      <FaWhatsapp className="inline text-base" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleEdit(order)}
                       className="text-blue-600 hover:text-blue-800"
                       title="Edit"
@@ -376,6 +572,7 @@ const AdminOrders = () => {
                       <FaEdit className="inline" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDelete(order._id)}
                       className="text-red-600 hover:text-red-800"
                       title="Delete"

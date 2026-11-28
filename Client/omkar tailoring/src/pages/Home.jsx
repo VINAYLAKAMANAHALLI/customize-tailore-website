@@ -36,23 +36,23 @@ const Home = () => {
   const services = [
     {
       icon: <GiSewingMachine className="text-4xl text-amber-400" />,
-      title: "Custom Stitching",
-      desc: "Perfectly tailored outfits crafted to your exact measurements and style preferences.",
+      title: "Custom Blouses",
+      desc: "Designer, padded, princess-cut, and everyday blouses stitched with flawless fitting, lining, and piping.",
     },
     {
       icon: <GiDress className="text-4xl text-amber-400" />,
-      title: "Bridal Collection",
-      desc: "Exquisite bridal and wedding wear with intricate designs and premium fabrics.",
-    },
-    {
-      icon: <GiRolledCloth className="text-4xl text-amber-400" />,
-      title: "Alterations",
-      desc: "Expert alterations and repairs to give your existing outfits the perfect fit.",
+      title: "Bridal & Designer Wear",
+      desc: "Exquisite bridal blouses, lehengas, gowns, and festive wear crafted with intricate finishing.",
     },
     {
       icon: <GiSewingNeedle className="text-4xl text-amber-400" />,
-      title: "Designer Wear",
-      desc: "Trendy and modern designer outfits for men, women, and kids.",
+      title: "Kurtis & Salwar Suits",
+      desc: "Custom-tailored kurtis, Anarkalis, Patiala suits, and palazzo sets designed to your exact measurements.",
+    },
+    {
+      icon: <GiRolledCloth className="text-4xl text-amber-400" />,
+      title: "Saree Fall, Pico & Alterations",
+      desc: "Neat saree fall & pico finishing along with precision alterations to give your outfits the perfect fit.",
     },
   ];
 
@@ -74,18 +74,21 @@ const Home = () => {
         )}
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-semibold uppercase tracking-wider mb-5">
+            Exclusive Ladies Tailoring Boutique
+          </span>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
             {banners[currentBanner]?.title || (
               <>
                 Crafting <span className="text-amber-400">Perfect Fits</span>
                 <br />
-                With Tradition & Style
+                For Every Woman
               </>
             )}
           </h1>
           <p className="text-gray-300 text-lg sm:text-xl max-w-2xl mx-auto mb-8">
             {banners[currentBanner]?.subtitle ||
-              "Your trusted tailoring partner for all occasions. From everyday wear to bridal collections, we bring your vision to life."}
+              "100% dedicated to ladies custom stitching — from designer blouses and bridal lehengas to kurtis, salwar suits, and saree finishing."}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
@@ -95,10 +98,16 @@ const Home = () => {
               View Our Work
             </Link>
             <Link
+              to="/track-order"
+              className="px-8 py-3 bg-white/10 border-2 border-amber-400 text-amber-300 font-semibold rounded-lg hover:bg-amber-400 hover:text-slate-900 transition-all duration-300"
+            >
+              Track Your Order
+            </Link>
+            <Link
               to="/contact"
               className="px-8 py-3 border-2 border-white text-white font-semibold rounded-lg hover:bg-white hover:text-slate-900 transition-all duration-300"
             >
-              Get in Touch
+              Contact Us
             </Link>
           </div>
 
@@ -127,7 +136,7 @@ const Home = () => {
               Our <span className="text-amber-500">Services</span>
             </h2>
             <p className="text-gray-500 max-w-xl mx-auto">
-              We offer a wide range of tailoring services to meet all your fashion needs.
+              Specialized ladies tailoring services crafted for comfort, elegance, and a bespoke fit.
             </p>
           </div>
 

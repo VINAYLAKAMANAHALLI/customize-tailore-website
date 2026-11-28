@@ -1,20 +1,76 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../../api/axios";
-import { FaPlus, FaSearch, FaEdit, FaTrash, FaTimes } from "react-icons/fa";
+import {
+  FaPlus,
+  FaSearch,
+  FaEdit,
+  FaTrash,
+  FaTimes,
+  FaRulerCombined,
+  FaChevronDown,
+  FaChevronUp,
+} from "react-icons/fa";
+
+const EMPTY_MEASUREMENTS = {
+  blouseLength: "",
+  chest: "",
+  waist: "",
+  shoulder: "",
+  sleeveLength: "",
+  armhole: "",
+  frontNeck: "",
+  backNeck: "",
+  kurtiLength: "",
+  hip: "",
+  salwarLength: "",
+  notes: "",
+};
+
+const MEASUREMENT_FIELDS = [
+  { key: "blouseLength", label: "Blouse Length" },
+  { key: "chest", label: "Chest" },
+  { key: "waist", label: "Waist" },
+  { key: "shoulder", label: "Shoulder" },
+  { key: "sleeveLength", label: "Sleeve Length" },
+  { key: "armhole", label: "Armhole" },
+  { key: "frontNeck", label: "Front Neck" },
+  { key: "backNeck", label: "Back Neck" },
+  { key: "kurtiLength", label: "Kurti Length" },
+  { key: "hip", label: "Hip" },
+  { key: "salwarLength", label: "Salwar Length" },
+];
+
+const normalizeMeasurements = (m = {}) => {
+  const result = { ...EMPTY_MEASUREMENTS };
+  for (const key of Object.keys(EMPTY_MEASUREMENTS)) {
+    result[key] = m?.[key] ?? "";
+  }
+  return result;
+};
+
+const countFilledMeasurements = (m = {}) =>
+  MEASUREMENT_FIELDS.filter(({ key }) => String(m?.[key] || "").trim() !== "").length;
 
 const AdminCustomers = () => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [showMeasurementsInForm, setShowMeasurementsInForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
     name: "",
     phone: "",
     address: "",
     gender: "Female",
+    measurements: { ...EMPTY_MEASUREMENTS },
   });
+
+  // Quick Measurements Modal state
+  const [measurementModalCustomer, setMeasurementModalCustomer] = useState(null);
+  const [modalMeasurements, setModalMeasurements] = useState({ ...EMPTY_MEASUREMENTS });
+  const [savingMeasurements, setSavingMeasurements] = useState(false);
 
   const fetchCustomers = async () => {
     try {
@@ -33,9 +89,16 @@ const AdminCustomers = () => {
   }, []);
 
   const resetForm = () => {
-    setForm({ name: "", phone: "", address: "", gender: "Female" });
+    setForm({
+      name: "",
+      phone: "",
+      address: "",
+      gender: "Female",
+      measurements: { ...EMPTY_MEASUREMENTS },
+    });
     setEditingId(null);
     setShowForm(false);
+    setShowMeasurementsInForm(false);
   };
 
   const handleSubmit = async (e) => {
@@ -69,9 +132,11 @@ const AdminCustomers = () => {
       phone: customer.phone || "",
       address: customer.address || "",
       gender: customer.gender || "Female",
+      measurements: normalizeMeasurements(customer.measurements),
     });
     setEditingId(customer._id);
     setShowForm(true);
+    setShowMeasurementsInForm(countFilledMeasurements(customer.measurements) > 0);
   };
 
   const handleDelete = async (id) => {
@@ -82,6 +147,43 @@ const AdminCustomers = () => {
       setCustomers((prev) => prev.filter((c) => c._id !== id));
     } catch (error) {
       toast.error("Failed to delete customer");
+    }
+  };
+
+  const openMeasurementsModal = (customer) => {
+    setMeasurementModalCustomer(customer);
+    setModalMeasurements(normalizeMeasurements(customer.measurements));
+  };
+
+  const closeMeasurementsModal = () => {
+    setMeasurementModalCustomer(null);
+    setModalMeasurements({ ...EMPTY_MEASUREMENTS });
+  };
+
+  const handleSaveModalMeasurements = async (e) => {
+    e.preventDefault();
+    if (!measurementModalCustomer) return;
+
+    try {
+      setSavingMeasurements(true);
+      const res = await api.put(`/api/customers/${measurementModalCustomer._id}`, {
+        name: measurementModalCustomer.name,
+        phone: measurementModalCustomer.phone,
+        address: measurementModalCustomer.address || "",
+        gender: measurementModalCustomer.gender || "Female",
+        measurements: modalMeasurements,
+      });
+      toast.success("Measurements saved!");
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c._id === measurementModalCustomer._id ? res.data.customer : c
+        )
+      );
+      closeMeasurementsModal();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to save measurements");
+    } finally {
+      setSavingMeasurements(false);
     }
   };
 
@@ -98,7 +200,7 @@ const AdminCustomers = () => {
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Customers</h2>
           <p className="text-sm text-gray-500">
-            Manage customer records and contact details.
+            Manage ladies customer records, contact details, and saved measurements.
           </p>
         </div>
 
@@ -153,7 +255,6 @@ const AdminCustomers = () => {
               className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             >
               <option value="Female">Female</option>
-              <option value="Male">Male</option>
               <option value="Other">Other</option>
             </select>
             <input
@@ -163,6 +264,71 @@ const AdminCustomers = () => {
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
+          </div>
+
+          {/* Expandable Measurements Section */}
+          <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMeasurementsInForm((prev) => !prev)}
+              className="w-full px-4 py-2.5 bg-amber-50/70 hover:bg-amber-50 flex items-center justify-between text-sm font-semibold text-slate-800 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <FaRulerCombined className="text-amber-600" />
+                Measurements (in inches)
+              </span>
+              {showMeasurementsInForm ? <FaChevronUp /> : <FaChevronDown />}
+            </button>
+
+            {showMeasurementsInForm && (
+              <div className="p-4 space-y-4 bg-white">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {MEASUREMENT_FIELDS.map(({ key, label }) => (
+                    <div key={key}>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                        {label}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 14.5"
+                        value={form.measurements[key]}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            measurements: {
+                              ...form.measurements,
+                              [key]: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                    Measurement Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="e.g. Deep back neck with dori, loose sleeve fitting..."
+                    value={form.measurements.notes}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        measurements: {
+                          ...form.measurements,
+                          notes: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-3">
@@ -214,43 +380,152 @@ const AdminCustomers = () => {
                 <th className="py-3 px-4">Phone</th>
                 <th className="py-3 px-4">Gender</th>
                 <th className="py-3 px-4">Address</th>
+                <th className="py-3 px-4">Measurements</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
-              {filtered.map((c) => (
-                <tr key={c._id} className="hover:bg-gray-50">
-                  <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
-                    {c.customerId}
-                  </td>
-                  <td className="py-3 px-4 font-medium text-slate-900">
-                    {c.name}
-                  </td>
-                  <td className="py-3 px-4 text-gray-600">{c.phone}</td>
-                  <td className="py-3 px-4 text-gray-600">{c.gender}</td>
-                  <td className="py-3 px-4 text-gray-500 max-w-xs truncate">
-                    {c.address || "—"}
-                  </td>
-                  <td className="py-3 px-4 text-right space-x-3">
-                    <button
-                      onClick={() => handleEdit(c)}
-                      className="text-blue-600 hover:text-blue-800"
-                      title="Edit"
-                    >
-                      <FaEdit className="inline" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(c._id)}
-                      className="text-red-600 hover:text-red-800"
-                      title="Delete"
-                    >
-                      <FaTrash className="inline" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filtered.map((c) => {
+                const filledCount = countFilledMeasurements(c.measurements);
+                return (
+                  <tr key={c._id} className="hover:bg-gray-50">
+                    <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
+                      {c.customerId}
+                    </td>
+                    <td className="py-3 px-4 font-medium text-slate-900">
+                      {c.name}
+                    </td>
+                    <td className="py-3 px-4 text-gray-600">{c.phone}</td>
+                    <td className="py-3 px-4 text-gray-600">{c.gender || "Female"}</td>
+                    <td className="py-3 px-4 text-gray-500 max-w-xs truncate">
+                      {c.address || "—"}
+                    </td>
+                    <td className="py-3 px-4">
+                      <button
+                        type="button"
+                        onClick={() => openMeasurementsModal(c)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                          filledCount > 0
+                            ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                        title="View or Edit Measurements"
+                      >
+                        <FaRulerCombined size={11} />
+                        Measurements
+                        {filledCount > 0 && (
+                          <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                            {filledCount}
+                          </span>
+                        )}
+                      </button>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-3">
+                      <button
+                        onClick={() => handleEdit(c)}
+                        className="text-blue-600 hover:text-blue-800"
+                        title="Edit"
+                      >
+                        <FaEdit className="inline" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(c._id)}
+                        className="text-red-600 hover:text-red-800"
+                        title="Delete"
+                      >
+                        <FaTrash className="inline" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Measurements View/Edit Modal */}
+      {measurementModalCustomer && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white">
+              <div>
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <FaRulerCombined className="text-amber-500" />
+                  Measurements — {measurementModalCustomer.name}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {measurementModalCustomer.customerId} • {measurementModalCustomer.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeMeasurementsModal}
+                className="text-gray-400 hover:text-gray-600 p-1"
+              >
+                <FaTimes />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveModalMeasurements} className="p-5 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {MEASUREMENT_FIELDS.map(({ key, label }) => (
+                  <div key={key}>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      {label}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="—"
+                      value={modalMeasurements[key]}
+                      onChange={(e) =>
+                        setModalMeasurements((prev) => ({
+                          ...prev,
+                          [key]: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Special fitting notes..."
+                  value={modalMeasurements.notes}
+                  onChange={(e) =>
+                    setModalMeasurements((prev) => ({
+                      ...prev,
+                      notes: e.target.value,
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={closeMeasurementsModal}
+                  className="px-5 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMeasurements}
+                  className="px-5 py-2 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 text-sm disabled:opacity-50"
+                >
+                  {savingMeasurements ? "Saving..." : "Save Measurements"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

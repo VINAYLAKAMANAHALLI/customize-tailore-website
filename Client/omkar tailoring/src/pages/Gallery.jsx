@@ -10,7 +10,17 @@ const Gallery = () => {
   const [activeCategory, setActiveCategory] = useState("All");
   const [lightboxImage, setLightboxImage] = useState(null);
 
-  const categories = ["All", "Men", "Women", "Kids", "Bridal", "Other"];
+  const categories = [
+    "All",
+    "Blouse",
+    "Bridal",
+    "Kurti",
+    "Salwar Suit",
+    "Lehenga",
+    "Saree",
+    "Gown",
+    "Other",
+  ];
 
   useEffect(() => {
     fetchImages();
@@ -42,7 +52,7 @@ const Gallery = () => {
             Our <span className="text-amber-400">Gallery</span>
           </h1>
           <p className="text-gray-300 max-w-2xl mx-auto text-lg">
-            Browse through our collection of custom-tailored outfits and designs.
+            Browse through our collection of custom-tailored ladies blouses, bridal wear, kurtis, and ethnic outfits.
           </p>
         </div>
       </section>

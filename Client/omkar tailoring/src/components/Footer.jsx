@@ -5,12 +5,17 @@ import {
   FaPhone,
   FaEnvelope,
   FaMapMarkerAlt,
-  FaInstagram,
-  FaFacebook,
+  FaClock,
   FaWhatsapp,
 } from "react-icons/fa";
+import { useSettings } from "../context/SettingsContext";
 
 const Footer = () => {
+  const { settings } = useSettings();
+
+  const cleanPhone = (settings.phone || "").replace(/\s+/g, "");
+  const cleanWhatsapp = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
+
   return (
     <footer className="bg-slate-900 text-gray-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -20,13 +25,12 @@ const Footer = () => {
             <div className="flex items-center gap-2 mb-4">
               <GiSewingNeedle className="text-amber-400 text-2xl" />
               <span className="text-white text-xl font-bold">
-                Omkar <span className="text-amber-400">Tailors</span>
+                {settings.shopName || "Omkar Ladies Tailors"}
               </span>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed">
-              Crafting perfect fits with tradition and style. Your trusted
-              tailoring partner for all occasions — from everyday wear to
-              bridal collections.
+              {settings.tagline ||
+                "Exclusive Ladies Custom Stitching & Bridal Wear. Crafting perfect fits for designer blouses, kurtis, salwar suits, and bridal ensembles."}
             </p>
           </div>
 
@@ -41,6 +45,7 @@ const Footer = () => {
                 { name: "About Us", path: "/about" },
                 { name: "Gallery", path: "/gallery" },
                 { name: "Reviews", path: "/reviews" },
+                { name: "Track Order", path: "/track-order" },
                 { name: "Contact", path: "/contact" },
               ].map((link) => (
                 <li key={link.name}>
@@ -61,43 +66,62 @@ const Footer = () => {
               Contact Us
             </h3>
             <ul className="space-y-3">
-              <li className="flex items-center gap-3 text-sm">
-                <FaMapMarkerAlt className="text-amber-400 shrink-0" />
-                <span>Vinay Nagar, Bangalore, Karnataka</span>
-              </li>
-              <li className="flex items-center gap-3 text-sm">
-                <FaPhone className="text-amber-400 shrink-0" />
-                <a href="tel:+919876543210" className="hover:text-amber-400 transition-colors">
-                  +91 98765 43210
-                </a>
-              </li>
-              <li className="flex items-center gap-3 text-sm">
-                <FaEnvelope className="text-amber-400 shrink-0" />
-                <a href="mailto:info@omkartailors.com" className="hover:text-amber-400 transition-colors">
-                  info@omkartailors.com
-                </a>
-              </li>
+              {settings.address && (
+                <li className="flex items-start gap-3 text-sm">
+                  <FaMapMarkerAlt className="text-amber-400 shrink-0 mt-1" />
+                  <span>{settings.address}</span>
+                </li>
+              )}
+              {settings.phone && (
+                <li className="flex items-center gap-3 text-sm">
+                  <FaPhone className="text-amber-400 shrink-0" />
+                  <a
+                    href={`tel:${cleanPhone}`}
+                    className="hover:text-amber-400 transition-colors"
+                  >
+                    {settings.phone}
+                  </a>
+                </li>
+              )}
+              {cleanWhatsapp && (
+                <li className="flex items-center gap-3 text-sm">
+                  <FaWhatsapp className="text-amber-400 shrink-0" />
+                  <a
+                    href={`https://wa.me/${cleanWhatsapp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-400 transition-colors"
+                  >
+                    WhatsApp Chat ({settings.whatsapp || settings.phone})
+                  </a>
+                </li>
+              )}
+              {settings.email && (
+                <li className="flex items-center gap-3 text-sm">
+                  <FaEnvelope className="text-amber-400 shrink-0" />
+                  <a
+                    href={`mailto:${settings.email}`}
+                    className="hover:text-amber-400 transition-colors"
+                  >
+                    {settings.email}
+                  </a>
+                </li>
+              )}
+              {settings.workingHours && (
+                <li className="flex items-center gap-3 text-sm">
+                  <FaClock className="text-amber-400 shrink-0" />
+                  <span>{settings.workingHours}</span>
+                </li>
+              )}
             </ul>
-
-            {/* Social Links */}
-            <div className="flex gap-4 mt-4">
-              <a href="#" className="text-gray-400 hover:text-amber-400 transition-colors text-xl">
-                <FaInstagram />
-              </a>
-              <a href="#" className="text-gray-400 hover:text-amber-400 transition-colors text-xl">
-                <FaFacebook />
-              </a>
-              <a href="#" className="text-gray-400 hover:text-amber-400 transition-colors text-xl">
-                <FaWhatsapp />
-              </a>
-            </div>
           </div>
         </div>
 
         {/* Bottom Bar */}
         <div className="border-t border-slate-800 mt-10 pt-6 text-center">
           <p className="text-gray-500 text-sm">
-            &copy; {new Date().getFullYear()} Omkar Tailors. All rights reserved.
+            &copy; {new Date().getFullYear()}{" "}
+            {settings.shopName || "Omkar Ladies Tailors"}. All rights reserved.
           </p>
         </div>
       </div>

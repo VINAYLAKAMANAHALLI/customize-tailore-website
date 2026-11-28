@@ -12,6 +12,7 @@ const Navbar = () => {
     { name: "About", path: "/about" },
     { name: "Gallery", path: "/gallery" },
     { name: "Reviews", path: "/reviews" },
+    { name: "Track Order", path: "/track-order" },
     { name: "Contact", path: "/contact" },
   ];
 
@@ -22,11 +23,16 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2">
-            <GiSewingNeedle className="text-amber-400 text-2xl" />
-            <span className="text-white text-xl font-bold tracking-wide">
-              Omkar <span className="text-amber-400">Tailors</span>
-            </span>
+          <Link to="/" className="flex items-center gap-2.5">
+            <GiSewingNeedle className="text-amber-400 text-2xl shrink-0" />
+            <div className="leading-tight">
+              <span className="text-white text-xl font-bold tracking-wide block">
+                Omkar <span className="text-amber-400">Tailors</span>
+              </span>
+              <span className="text-[10px] uppercase tracking-widest text-amber-300/80 block">
+                Ladies Stitching
+              </span>
+            </div>
           </Link>
 
           {/* Desktop Nav Links */}

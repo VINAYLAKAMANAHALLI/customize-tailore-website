@@ -3,7 +3,16 @@ import toast from "react-hot-toast";
 import api from "../../api/axios";
 import { FaTrash, FaEye, FaEyeSlash, FaUpload, FaEdit, FaCheck, FaTimes } from "react-icons/fa";
 
-const CATEGORIES = ["Men", "Women", "Kids", "Bridal", "Other"];
+const CATEGORIES = [
+  "Blouse",
+  "Bridal",
+  "Kurti",
+  "Salwar Suit",
+  "Lehenga",
+  "Saree",
+  "Gown",
+  "Other",
+];
 
 const AdminGallery = () => {
   const [images, setImages] = useState([]);
@@ -13,7 +22,7 @@ const AdminGallery = () => {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [caption, setCaption] = useState("");
-  const [category, setCategory] = useState("Women");
+  const [category, setCategory] = useState("Blouse");
 
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({ caption: "", category: "Other" });

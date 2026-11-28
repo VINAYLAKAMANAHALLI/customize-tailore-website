@@ -10,7 +10,7 @@ const router = express.Router();
 // ADD CUSTOMER
 router.post("/add", authMiddleware, async (req, res) => {
   try {
-    const { name, phone, address, gender } = req.body;
+    const { name, phone, address, gender, measurements } = req.body;
 
     // Check existing customer
     const existingCustomer = await Customer.findOne({ phone });
@@ -30,6 +30,7 @@ router.post("/add", authMiddleware, async (req, res) => {
       phone,
       address,
       gender,
+      ...(measurements !== undefined ? { measurements } : {}),
     });
 
     await customer.save();
@@ -92,11 +93,16 @@ router.get("/search/:phone", authMiddleware, async (req, res) => {
 // UPDATE CUSTOMER
 router.put("/:id", authMiddleware, async (req, res) => {
   try {
-    const { name, phone, address, gender } = req.body;
+    const { name, phone, address, gender, measurements } = req.body;
+
+    const updateFields = { name, phone, address, gender };
+    if (measurements !== undefined) {
+      updateFields.measurements = measurements;
+    }
 
     const customer = await Customer.findByIdAndUpdate(
       req.params.id,
-      { name, phone, address, gender },
+      updateFields,
       { new: true }
     );
 

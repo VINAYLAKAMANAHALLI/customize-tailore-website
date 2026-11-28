@@ -17,32 +17,32 @@ const About = () => {
     {
       icon: <FaUsers className="text-3xl text-amber-400" />,
       title: "500+ Happy Customers",
-      desc: "Trusted by hundreds of families for their tailoring needs.",
+      desc: "Trusted by hundreds of women for custom blouses, bridal wear, and daily outfits.",
     },
     {
       icon: <FaClock className="text-3xl text-amber-400" />,
       title: "On-Time Delivery",
-      desc: "We value your time and ensure timely delivery of every order.",
+      desc: "We value your special occasions and ensure timely delivery of every order.",
     },
     {
       icon: <FaAward className="text-3xl text-amber-400" />,
       title: "Quality Craftsmanship",
-      desc: "Every stitch is made with precision, care, and attention to detail.",
+      desc: "Every stitch, lining, and piping detail is made with precision and care.",
     },
     {
       icon: <GiSewingMachine className="text-3xl text-amber-400" />,
       title: "Modern Equipment",
-      desc: "Using the latest tailoring tools and machines for the best results.",
+      desc: "Using precision sewing, pico, and overlock machines for salon-grade finishing.",
     },
   ];
 
   const whyUs = [
-    "Custom measurements for perfect fitting",
-    "Premium quality fabrics and materials",
-    "Affordable pricing with no hidden charges",
-    "Expert tailors with years of experience",
-    "Wide range of designs — traditional to modern",
-    "Quick turnaround on alterations",
+    "Custom ladies measurements for a flattering fit",
+    "Expert stitching for blouses, kurtis & salwar suits",
+    "Bridal lehengas, gowns & intricate designer wear",
+    "Padded, princess-cut, lining & piping specialization",
+    "Saree fall, pico & quick outfit alterations",
+    "Transparent pricing with live order tracking",
   ];
 
   return (
@@ -54,7 +54,7 @@ const About = () => {
             About <span className="text-amber-400">Us</span>
           </h1>
           <p className="text-gray-300 max-w-2xl mx-auto text-lg">
-            Get to know the story behind Omkar Tailors — where every stitch tells a story.
+            Exclusive Ladies Custom Tailoring — where every stitch celebrates grace, comfort, and style.
           </p>
         </div>
       </section>
@@ -71,30 +71,31 @@ const About = () => {
                 </h2>
               </div>
               <p className="text-gray-600 leading-relaxed mb-4">
-                Omkar Tailors has been serving the community with passion and
-                dedication. What started as a small tailoring shop has grown
-                into a trusted name for quality custom clothing.
+                Omkar Tailors is a dedicated ladies-only custom tailoring boutique
+                serving women with passion, precision, and care. What started as a
+                neighborhood stitching studio has grown into a trusted destination
+                for bespoke women's wear.
               </p>
               <p className="text-gray-600 leading-relaxed mb-4">
-                We believe that clothing is more than just fabric — it's an
-                expression of your personality. That's why we put our heart
-                into every piece we create, ensuring you look and feel your
-                absolute best.
+                We believe every woman deserves outfits tailored exclusively to her
+                comfort and silhouette. From perfectly contoured designer blouses to
+                flowy salwar suits and kurtis, we put our heart into every piece we
+                create.
               </p>
               <p className="text-gray-600 leading-relaxed">
-                From traditional ethnic wear to modern designer outfits, from
-                everyday casuals to bridal collections — we handle it all with
-                the same level of care and excellence.
+                Whether it's bridal lehengas, festive gowns, everyday kurtis, or
+                saree fall, pico, and alterations — we handle every garment with
+                refined craftsmanship and on-time delivery.
               </p>
             </div>
             <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-2xl p-8 flex items-center justify-center">
               <div className="text-center">
                 <GiSewingNeedle className="text-7xl text-amber-500 mx-auto mb-4" />
                 <h3 className="text-2xl font-bold text-slate-900 mb-2">
-                  Omkar Tailors
+                  Omkar Ladies Tailors
                 </h3>
                 <p className="text-gray-500 italic">
-                  "Stitching dreams, one thread at a time"
+                  "Exclusive Ladies Custom Stitching & Bridal Wear"
                 </p>
               </div>
             </div>

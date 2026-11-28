@@ -37,7 +37,28 @@ const orderSchema = new mongoose.Schema(
 
     status: {
       type: String,
+      enum: ["Pending", "Cutting", "Stitching", "Ready", "Delivered"],
       default: "Pending",
+    },
+
+    isUrgent: {
+      type: Boolean,
+      default: false,
+    },
+
+    lining: {
+      type: Boolean,
+      default: false,
+    },
+
+    piping: {
+      type: Boolean,
+      default: false,
+    },
+
+    padded: {
+      type: Boolean,
+      default: false,
     },
 
     orderDate: {

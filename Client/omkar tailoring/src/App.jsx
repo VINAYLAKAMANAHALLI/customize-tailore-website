@@ -2,6 +2,7 @@ import React from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
+import { SettingsProvider } from "./context/SettingsContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ScrollToTop from "./components/ScrollToTop";
@@ -12,6 +13,7 @@ import About from "./pages/About";
 import Gallery from "./pages/Gallery";
 import Reviews from "./pages/Reviews";
 import Contact from "./pages/Contact";
+import TrackOrder from "./pages/TrackOrder";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
 
@@ -29,6 +31,7 @@ const AppLayout = () => {
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/reviews" element={<Reviews />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/track-order" element={<TrackOrder />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route
             path="/admin/dashboard"
@@ -47,11 +50,13 @@ const AppLayout = () => {
 
 const App = () => {
   return (
-    <Router>
-      <ScrollToTop />
-      <Toaster position="top-right" />
-      <AppLayout />
-    </Router>
+    <SettingsProvider>
+      <Router>
+        <ScrollToTop />
+        <Toaster position="top-right" />
+        <AppLayout />
+      </Router>
+    </SettingsProvider>
   );
 };
 

@@ -9,6 +9,7 @@ import {
   FaEnvelope,
   FaUsers,
   FaShoppingBag,
+  FaCog,
   FaSignOutAlt,
   FaExternalLinkAlt,
   FaBars,
@@ -22,6 +23,7 @@ import AdminReviews from "../components/admin/AdminReviews";
 import AdminInquiries from "../components/admin/AdminInquiries";
 import AdminCustomers from "../components/admin/AdminCustomers";
 import AdminOrders from "../components/admin/AdminOrders";
+import AdminSettings from "../components/admin/AdminSettings";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: <FaChartPie /> },
@@ -31,6 +33,7 @@ const TABS = [
   { id: "inquiries", label: "Inquiries", icon: <FaEnvelope /> },
   { id: "customers", label: "Customers", icon: <FaUsers /> },
   { id: "orders", label: "Orders", icon: <FaShoppingBag /> },
+  { id: "settings", label: "Shop Settings", icon: <FaCog /> },
 ];
 
 const AdminDashboard = () => {
@@ -67,6 +70,8 @@ const AdminDashboard = () => {
         return <AdminCustomers />;
       case "orders":
         return <AdminOrders />;
+      case "settings":
+        return <AdminSettings />;
       default:
         return <AdminOverview onNavigate={handleTabSelect} />;
     }

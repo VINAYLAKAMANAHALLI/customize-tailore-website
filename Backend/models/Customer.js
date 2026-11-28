@@ -25,6 +25,21 @@ const customerSchema = new mongoose.Schema(
       type: String,
       default: "Female",
     },
+
+    measurements: {
+      blouseLength: { type: String, default: "" },
+      chest: { type: String, default: "" },
+      waist: { type: String, default: "" },
+      shoulder: { type: String, default: "" },
+      sleeveLength: { type: String, default: "" },
+      armhole: { type: String, default: "" },
+      frontNeck: { type: String, default: "" },
+      backNeck: { type: String, default: "" },
+      kurtiLength: { type: String, default: "" },
+      hip: { type: String, default: "" },
+      salwarLength: { type: String, default: "" },
+      notes: { type: String, default: "" },
+    },
   },
   { timestamps: true }
 );

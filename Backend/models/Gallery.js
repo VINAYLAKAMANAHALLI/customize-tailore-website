@@ -18,8 +18,17 @@ const gallerySchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["Men", "Women", "Kids", "Bridal", "Other"],
-      default: "Other",
+      enum: [
+        "Blouse",
+        "Bridal",
+        "Kurti",
+        "Salwar Suit",
+        "Lehenga",
+        "Saree",
+        "Gown",
+        "Other",
+      ],
+      default: "Blouse",
     },
     isActive: {
       type: Boolean,
