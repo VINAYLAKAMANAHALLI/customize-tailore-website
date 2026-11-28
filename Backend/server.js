@@ -40,10 +40,12 @@ app.use("/api/contact", contactRoutes);     // Contact inquiries
 
 // ========== ERROR HANDLER ==========
 app.use((err, req, res, next) => {
+  if (err.name === "MulterError") {
+    return res.status(400).json({ message: err.message });
+  }
   console.error(err.stack);
-  res.status(500).json({
-    message: "Something went wrong!",
-    error: process.env.NODE_ENV === "development" ? err.message : undefined,
+  res.status(err.status || 500).json({
+    message: err.message || "Something went wrong!",
   });
 });
 
