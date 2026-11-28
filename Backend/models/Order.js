@@ -74,6 +74,15 @@ const orderSchema = new mongoose.Schema(
       type: String,
     },
 
+    embroideryDetails: {
+      designNumber: { type: String, default: "" },
+      width: { type: String, default: "" },
+      height: { type: String, default: "" },
+      blouseColor: { type: String, default: "" },
+      sareeColor: { type: String, default: "" },
+      threadCombination: { type: String, default: "" },
+    },
+
     measurementsSnapshot: {
       blouseLength: { type: String, default: "" },
       chest: { type: String, default: "" },

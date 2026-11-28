@@ -41,17 +41,25 @@ export const addCustomer = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get all customers (supports optional ?page=&limit= pagination).
+ * Get all customers (supports optional ?search= and ?page=&limit= pagination).
  */
 export const getAllCustomers = asyncHandler(async (req, res) => {
+  const filter = {};
+  const search = req.query.search?.trim();
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaped, "i");
+    filter.$or = [{ name: regex }, { phone: regex }, { customerId: regex }];
+  }
+
   if (req.query.page !== undefined) {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
     const [customers, total] = await Promise.all([
-      Customer.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
-      Customer.countDocuments(),
+      Customer.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Customer.countDocuments(filter),
     ]);
 
     return res.json({
@@ -65,7 +73,7 @@ export const getAllCustomers = asyncHandler(async (req, res) => {
     });
   }
 
-  const customers = await Customer.find().sort({ createdAt: -1 });
+  const customers = await Customer.find(filter).sort({ createdAt: -1 }).lean();
   res.json(customers);
 });
 

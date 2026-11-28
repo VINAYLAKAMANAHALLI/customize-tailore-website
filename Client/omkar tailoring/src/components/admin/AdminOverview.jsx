@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import api from "../../api/axios";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { adminApis } from "../../api/apiService";
 import {
   FaShoppingBag,
   FaRupeeSign,
@@ -7,7 +7,17 @@ import {
   FaEnvelopeOpenText,
   FaImages,
   FaUsers,
+  FaPlus,
+  FaPalette,
 } from "react-icons/fa";
+import SkeletonLoader from "../common/SkeletonLoader";
+
+const extractCount = (payload) => {
+  if (Array.isArray(payload)) return payload.length;
+  if (typeof payload?.pagination?.total === "number") return payload.pagination.total;
+  if (Array.isArray(payload?.data)) return payload.data.length;
+  return 0;
+};
 
 const AdminOverview = ({ onNavigate }) => {
   const [stats, setStats] = useState(null);
@@ -19,133 +29,195 @@ const AdminOverview = ({ onNavigate }) => {
   });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchOverview = async () => {
-      try {
-        const [ordersRes, pendingRevRes, unreadRes, galleryRes, customersRes] =
-          await Promise.all([
-            api.get("/api/orders/stats/overview"),
-            api.get("/api/reviews/admin/pending"),
-            api.get("/api/contact/admin/unread-count"),
-            api.get("/api/gallery/admin/all"),
-            api.get("/api/customers"),
-          ]);
+  const fetchOverview = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [ordersRes, pendingRevRes, unreadRes, galleryRes, customersRes] =
+        await Promise.all([
+          adminApis.getOverviewStats(),
+          adminApis.getPendingReviews(),
+          adminApis.getUnreadInquiriesCount(),
+          adminApis.getAllGallery(),
+          adminApis.getAllCustomers({ page: 1, limit: 1 }),
+        ]);
 
-        setStats(ordersRes.data);
-        setCounts({
-          pendingReviews: pendingRevRes.data.length,
-          unreadInquiries: unreadRes.data.unreadCount,
-          galleryCount: galleryRes.data.length,
-          customerCount: customersRes.data.length,
-        });
-      } catch (error) {
+      setStats(ordersRes.data);
+      setCounts({
+        pendingReviews: extractCount(pendingRevRes.data),
+        unreadInquiries: unreadRes.data?.unreadCount ?? 0,
+        galleryCount: extractCount(galleryRes.data),
+        customerCount: extractCount(customersRes.data),
+      });
+    } catch (error) {
+      if (import.meta.env.DEV) {
         console.error("Error loading overview:", error);
-      } finally {
-        setLoading(false);
       }
-    };
-
-    fetchOverview();
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchOverview();
+  }, [fetchOverview]);
+
+  const cards = useMemo(
+    () => [
+      {
+        label: "Total Orders",
+        value: stats?.totalOrders ?? 0,
+        sub: `${stats?.pendingOrders ?? 0} Pending · ${stats?.inProgressOrders ?? 0} In Progress`,
+        icon: <FaShoppingBag className="text-primary text-xl" />,
+        bg: "bg-blush",
+        tab: "orders",
+      },
+      {
+        label: "Total Revenue",
+        value: `₹${(stats?.totalRevenue ?? 0).toLocaleString("en-IN")}`,
+        sub: `Collected: ₹${(stats?.totalCollected ?? 0).toLocaleString("en-IN")} · Due: ₹${(stats?.totalPending ?? 0).toLocaleString("en-IN")}`,
+        icon: <FaRupeeSign className="text-emerald-700 text-xl" />,
+        bg: "bg-emerald-50",
+        tab: "orders",
+      },
+      {
+        label: "Pending Reviews",
+        value: counts.pendingReviews,
+        sub: "Awaiting your approval",
+        icon: <FaStar className="text-gold text-xl" />,
+        bg: "bg-amber-50",
+        tab: "reviews",
+      },
+      {
+        label: "Unread Inquiries",
+        value: counts.unreadInquiries,
+        sub: "New customer messages",
+        icon: <FaEnvelopeOpenText className="text-blue-600 text-xl" />,
+        bg: "bg-blue-50",
+        tab: "inquiries",
+      },
+      {
+        label: "Gallery Photos",
+        value: counts.galleryCount,
+        sub: "Uploaded to Cloudinary",
+        icon: <FaImages className="text-purple-600 text-xl" />,
+        bg: "bg-purple-50",
+        tab: "gallery",
+      },
+      {
+        label: "Total Customers",
+        value: counts.customerCount,
+        sub: "Saved customer profiles",
+        icon: <FaUsers className="text-indigo-600 text-xl" />,
+        bg: "bg-indigo-50",
+        tab: "customers",
+      },
+    ],
+    [stats, counts]
+  );
+
+  const statusBreakdown = useMemo(
+    () => [
+      {
+        label: "Pending",
+        count: stats?.pendingOrders ?? 0,
+        color: "bg-amber-50 text-amber-800 border-amber-200",
+      },
+      {
+        label: "In Progress",
+        count: stats?.inProgressOrders ?? 0,
+        color: "bg-blue-50 text-blue-800 border-blue-200",
+      },
+      {
+        label: "Ready",
+        count: stats?.readyOrders ?? 0,
+        color: "bg-purple-50 text-purple-800 border-purple-200",
+      },
+      {
+        label: "Delivered",
+        count: stats?.deliveredOrders ?? 0,
+        color: "bg-emerald-50 text-emerald-800 border-emerald-200",
+      },
+    ],
+    [stats]
+  );
+
   if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <SkeletonLoader type="stats" />;
   }
 
-  const cards = [
-    {
-      label: "Total Orders",
-      value: stats?.totalOrders ?? 0,
-      sub: `${stats?.pendingOrders ?? 0} Pending · ${stats?.inProgressOrders ?? 0} In Progress`,
-      icon: <FaShoppingBag className="text-amber-500 text-2xl" />,
-      tab: "orders",
-    },
-    {
-      label: "Total Revenue",
-      value: `₹${(stats?.totalRevenue ?? 0).toLocaleString("en-IN")}`,
-      sub: `Collected: ₹${(stats?.totalCollected ?? 0).toLocaleString("en-IN")} · Due: ₹${(stats?.totalPending ?? 0).toLocaleString("en-IN")}`,
-      icon: <FaRupeeSign className="text-emerald-500 text-2xl" />,
-      tab: "orders",
-    },
-    {
-      label: "Pending Reviews",
-      value: counts.pendingReviews,
-      sub: "Awaiting your approval",
-      icon: <FaStar className="text-yellow-500 text-2xl" />,
-      tab: "reviews",
-    },
-    {
-      label: "Unread Inquiries",
-      value: counts.unreadInquiries,
-      sub: "New customer messages",
-      icon: <FaEnvelopeOpenText className="text-blue-500 text-2xl" />,
-      tab: "inquiries",
-    },
-    {
-      label: "Gallery Photos",
-      value: counts.galleryCount,
-      sub: "Uploaded to Cloudinary",
-      icon: <FaImages className="text-purple-500 text-2xl" />,
-      tab: "gallery",
-    },
-    {
-      label: "Total Customers",
-      value: counts.customerCount,
-      sub: "Saved customer profiles",
-      icon: <FaUsers className="text-indigo-500 text-2xl" />,
-      tab: "customers",
-    },
-  ];
-
   return (
-    <div>
-      <h2 className="text-2xl font-bold text-slate-900 mb-6">
-        Dashboard Overview
-      </h2>
+    <div className="space-y-6 animate-fade-up">
+      {/* Welcome Banner + Quick Actions */}
+      <div className="bg-gradient-to-r from-primary to-primary-dark text-white rounded-2xl p-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] uppercase tracking-[0.2em] text-gold-soft font-semibold">
+            Boutique Control Center
+          </span>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold mt-1">
+            Welcome to Omkar Ladies Atelier
+          </h2>
+          <p className="text-xs sm:text-sm text-rose-100/90 mt-1">
+            Quickly create stitching orders, embroidery designs, or manage measurements.
+          </p>
+        </div>
 
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => onNavigate("orders")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 btn-gold text-xs shadow-sm"
+          >
+            <FaPlus size={10} /> New Order
+          </button>
+          <button
+            onClick={() => onNavigate("embroidery")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/15 hover:bg-white/25 text-white rounded-full text-xs font-semibold transition-all"
+          >
+            <FaPalette size={11} /> Embroidery & Aari
+          </button>
+          <button
+            onClick={() => onNavigate("customers")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/15 hover:bg-white/25 text-white rounded-full text-xs font-semibold transition-all"
+          >
+            <FaUsers size={11} /> Customers
+          </button>
+        </div>
+      </div>
+
+      {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {cards.map((card) => (
           <button
             key={card.label}
             onClick={() => onNavigate(card.tab)}
-            className="text-left bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md hover:border-amber-200 transition-all"
+            className="card-3d text-left bg-white p-6 rounded-2xl shadow-sm border border-border-theme hover:border-primary/40 transition-all"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-gray-500">
+              <span className="text-sm font-medium text-muted">
                 {card.label}
               </span>
-              {card.icon}
+              <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center`}>
+                {card.icon}
+              </div>
             </div>
-            <p className="text-3xl font-bold text-slate-900 mb-1">
-              {card.value}
-            </p>
-            <p className="text-xs text-gray-400">{card.sub}</p>
+            <p className="text-3xl font-bold text-ink mb-1">{card.value}</p>
+            <p className="text-xs text-subtle">{card.sub}</p>
           </button>
         ))}
       </div>
 
       {/* Order Status Breakdown */}
-      <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-border-theme">
+        <h3 className="font-display text-xl font-bold text-ink mb-4">
           Order Status Breakdown
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { label: "Pending", count: stats?.pendingOrders ?? 0, color: "bg-yellow-50 text-yellow-700 border-yellow-200" },
-            { label: "In Progress", count: stats?.inProgressOrders ?? 0, color: "bg-blue-50 text-blue-700 border-blue-200" },
-            { label: "Ready", count: stats?.readyOrders ?? 0, color: "bg-purple-50 text-purple-700 border-purple-200" },
-            { label: "Delivered", count: stats?.deliveredOrders ?? 0, color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-          ].map((item) => (
+          {statusBreakdown.map((item) => (
             <div
               key={item.label}
-              className={`p-4 rounded-lg border ${item.color} text-center`}
+              className={`p-4 rounded-xl border ${item.color} text-center`}
             >
               <p className="text-2xl font-bold">{item.count}</p>
-              <p className="text-xs font-medium mt-1">{item.label}</p>
+              <p className="text-xs font-semibold mt-1">{item.label}</p>
             </div>
           ))}
         </div>

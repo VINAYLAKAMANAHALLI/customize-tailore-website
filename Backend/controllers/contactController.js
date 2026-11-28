@@ -23,17 +23,22 @@ export const submitContact = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get all inquiries (admin, optional ?page=&limit= pagination).
+ * Get all inquiries (admin, optional ?unreadOnly=true and ?page=&limit= pagination).
  */
 export const getAllContactsAdmin = asyncHandler(async (req, res) => {
+  const filter = {};
+  if (req.query.unreadOnly === "true") {
+    filter.isRead = false;
+  }
+
   if (req.query.page !== undefined) {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
     const [contacts, total] = await Promise.all([
-      Contact.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
-      Contact.countDocuments(),
+      Contact.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Contact.countDocuments(filter),
     ]);
 
     return res.json({
@@ -47,7 +52,7 @@ export const getAllContactsAdmin = asyncHandler(async (req, res) => {
     });
   }
 
-  const contacts = await Contact.find().sort({ createdAt: -1 });
+  const contacts = await Contact.find(filter).sort({ createdAt: -1 }).lean();
   res.json(contacts);
 });
 

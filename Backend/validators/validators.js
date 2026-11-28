@@ -6,6 +6,17 @@ export const VALID_ORDER_STATUSES = [
   "Delivered",
 ];
 
+export const VALID_EMBROIDERY_CATEGORIES = ["Embroidery", "Aari Work"];
+
+export const VALID_EMBROIDERY_STATUSES = [
+  "Pending",
+  "Tracing",
+  "Working",
+  "Finishing",
+  "Ready",
+  "Delivered",
+];
+
 export const MEASUREMENT_NUMERIC_FIELDS = [
   "blouseLength",
   "chest",
@@ -140,6 +151,25 @@ export const validateOrderCreate = (body) => {
     errors.push(`Status must be one of: ${VALID_ORDER_STATUSES.join(", ")}`);
   }
 
+  if (body.embroideryDetails && typeof body.embroideryDetails === "object") {
+    const { designNumber, width, height } = body.embroideryDetails;
+    if (designNumber && !/^[A-Za-z0-9\-\s/]+$/.test(String(designNumber).trim())) {
+      errors.push("Design number can only contain letters, numbers, spaces, '-' or '/'");
+    }
+    if (width !== undefined && String(width).trim() !== "") {
+      const w = Number(width);
+      if (Number.isNaN(w) || w < 0.5 || w > 100) {
+        errors.push("Embroidery width must be between 0.5 and 100 inches");
+      }
+    }
+    if (height !== undefined && String(height).trim() !== "") {
+      const h = Number(height);
+      if (Number.isNaN(h) || h < 0.5 || h > 100) {
+        errors.push("Embroidery height must be between 0.5 and 100 inches");
+      }
+    }
+  }
+
   validateMeasurementsObject(body.measurementsSnapshot, errors);
   return errors;
 };
@@ -172,6 +202,25 @@ export const validateOrderUpdate = (body) => {
     errors.push(`Status must be one of: ${VALID_ORDER_STATUSES.join(", ")}`);
   }
 
+  if (body.embroideryDetails && typeof body.embroideryDetails === "object") {
+    const { designNumber, width, height } = body.embroideryDetails;
+    if (designNumber && !/^[A-Za-z0-9\-\s/]+$/.test(String(designNumber).trim())) {
+      errors.push("Design number can only contain letters, numbers, spaces, '-' or '/'");
+    }
+    if (width !== undefined && String(width).trim() !== "") {
+      const w = Number(width);
+      if (Number.isNaN(w) || w < 0.5 || w > 100) {
+        errors.push("Embroidery width must be between 0.5 and 100 inches");
+      }
+    }
+    if (height !== undefined && String(height).trim() !== "") {
+      const h = Number(height);
+      if (Number.isNaN(h) || h < 0.5 || h > 100) {
+        errors.push("Embroidery height must be between 0.5 and 100 inches");
+      }
+    }
+  }
+
   validateMeasurementsObject(body.measurementsSnapshot, errors);
   return errors;
 };
@@ -180,6 +229,127 @@ export const validateOrderStatus = (body) => {
   const errors = [];
   if (!body.status || !VALID_ORDER_STATUSES.includes(body.status)) {
     errors.push(`Status must be one of: ${VALID_ORDER_STATUSES.join(", ")}`);
+  }
+  return errors;
+};
+
+export const validateEmbroideryOrder = (body, { isUpdate = false } = {}) => {
+  const errors = [];
+
+  if (!isUpdate || body.workCategory !== undefined) {
+    if (!VALID_EMBROIDERY_CATEGORIES.includes(body.workCategory)) {
+      errors.push(
+        `Work category must be one of: ${VALID_EMBROIDERY_CATEGORIES.join(", ")}`
+      );
+    }
+  }
+
+  if (!isUpdate || body.designNumber !== undefined) {
+    const designNumber =
+      typeof body.designNumber === "string" ? body.designNumber.trim() : "";
+    if (!designNumber) {
+      errors.push("Design number is required");
+    } else if (!/^[A-Za-z0-9\-\s/]+$/.test(designNumber)) {
+      errors.push(
+        "Design number can only contain letters, numbers, spaces, hyphens, and slashes"
+      );
+    }
+  }
+
+  for (const dim of ["width", "height"]) {
+    const label = dim === "width" ? "Width" : "Height";
+    if (!isUpdate || body[dim] !== undefined) {
+      const val = Number(body[dim]);
+      if (
+        body[dim] === undefined ||
+        body[dim] === null ||
+        body[dim] === "" ||
+        Number.isNaN(val) ||
+        val < 0.5 ||
+        val > 100
+      ) {
+        errors.push(`${label} must be a number between 0.5 and 100`);
+      }
+    }
+  }
+
+  if (!isUpdate || body.blouseColor !== undefined) {
+    const blouseColor =
+      typeof body.blouseColor === "string" ? body.blouseColor.trim() : "";
+    if (blouseColor.length < 2) {
+      errors.push("Blouse color must be at least 2 characters");
+    }
+  }
+
+  if (!isUpdate || body.sareeColor !== undefined) {
+    const sareeColor =
+      typeof body.sareeColor === "string" ? body.sareeColor.trim() : "";
+    if (sareeColor.length < 2) {
+      errors.push("Saree color must be at least 2 characters");
+    }
+  }
+
+  if (!isUpdate) {
+    const price = Number(body.price);
+    if (
+      body.price === undefined ||
+      body.price === null ||
+      Number.isNaN(price) ||
+      price <= 0
+    ) {
+      errors.push("Price must be greater than 0");
+    }
+
+    const advance =
+      body.advance === undefined || body.advance === ""
+        ? 0
+        : Number(body.advance);
+    if (Number.isNaN(advance) || advance < 0) {
+      errors.push("Advance cannot be negative");
+    } else if (!Number.isNaN(price) && price > 0 && advance > price) {
+      errors.push("Advance cannot exceed price");
+    }
+  } else {
+    const hasPrice = body.price !== undefined;
+    const hasAdvance = body.advance !== undefined;
+    const price = Number(body.price);
+    const advance = Number(body.advance);
+
+    if (hasPrice && (Number.isNaN(price) || price <= 0)) {
+      errors.push("Price must be greater than 0");
+    }
+    if (hasAdvance && (Number.isNaN(advance) || advance < 0)) {
+      errors.push("Advance cannot be negative");
+    }
+    if (
+      hasPrice &&
+      hasAdvance &&
+      !Number.isNaN(price) &&
+      !Number.isNaN(advance) &&
+      advance > price
+    ) {
+      errors.push("Advance cannot exceed price");
+    }
+  }
+
+  if (
+    body.status !== undefined &&
+    !VALID_EMBROIDERY_STATUSES.includes(body.status)
+  ) {
+    errors.push(
+      `Status must be one of: ${VALID_EMBROIDERY_STATUSES.join(", ")}`
+    );
+  }
+
+  return errors;
+};
+
+export const validateEmbroideryStatus = (body) => {
+  const errors = [];
+  if (!body.status || !VALID_EMBROIDERY_STATUSES.includes(body.status)) {
+    errors.push(
+      `Status must be one of: ${VALID_EMBROIDERY_STATUSES.join(", ")}`
+    );
   }
   return errors;
 };

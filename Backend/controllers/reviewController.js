@@ -49,17 +49,27 @@ export const submitReview = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get all reviews including unapproved (admin, optional ?page=&limit= pagination).
+ * Get all reviews including unapproved (admin, optional ?status=pending|approved and ?page=&limit= pagination).
  */
 export const getAllReviewsAdmin = asyncHandler(async (req, res) => {
+  const filter = {};
+  if (req.query.status === "pending") {
+    filter.isApproved = false;
+  } else if (req.query.status === "approved") {
+    filter.isApproved = true;
+  }
+
   if (req.query.page !== undefined) {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
-    const [reviews, total] = await Promise.all([
-      Review.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
+    const [reviews, total, allCount, pendingCount, approvedCount] = await Promise.all([
+      Review.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Review.countDocuments(filter),
       Review.countDocuments(),
+      Review.countDocuments({ isApproved: false }),
+      Review.countDocuments({ isApproved: true }),
     ]);
 
     return res.json({
@@ -70,10 +80,15 @@ export const getAllReviewsAdmin = asyncHandler(async (req, res) => {
         total,
         totalPages: Math.ceil(total / limit),
       },
+      counts: {
+        all: allCount,
+        pending: pendingCount,
+        approved: approvedCount,
+      },
     });
   }
 
-  const reviews = await Review.find().sort({ createdAt: -1 });
+  const reviews = await Review.find(filter).sort({ createdAt: -1 }).lean();
   res.json(reviews);
 });
 

@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { GiSewingNeedle } from "react-icons/gi";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { FaEye, FaEyeSlash, FaArrowLeft } from "react-icons/fa";
+import { adminApis } from "../api/apiService";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AdminLogin = () => {
@@ -16,6 +15,7 @@ const AdminLogin = () => {
       navigate("/admin/dashboard", { replace: true });
     }
   }, [navigate]);
+
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
@@ -58,18 +58,15 @@ const AdminLogin = () => {
 
     try {
       setLoading(true);
-      const res = await axios.post(`${API}/api/auth/login`, {
+      const res = await adminApis.login({
         email: form.email.trim(),
         password: form.password,
       });
 
-      // Store token and admin info
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("admin", JSON.stringify(res.data.admin));
 
-      toast.success("Login successful!");
-
-      // Navigate to admin dashboard (we'll build this later)
+      toast.success("Welcome back to Omkar Atelier!");
       navigate("/admin/dashboard");
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -82,26 +79,34 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <GiSewingNeedle className="text-amber-400 text-5xl mx-auto mb-3" />
-          <h1 className="text-2xl font-bold text-white">
-            Omkar <span className="text-amber-400">Tailors</span>
+    <div className="min-h-screen bg-gradient-to-br from-ivory via-blush to-blush-deep flex items-center justify-center px-4 py-10 relative overflow-hidden">
+      <div className="absolute -top-24 -left-24 w-72 h-72 bg-gold/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+
+      <div className="w-full max-w-md relative animate-fade-up">
+        <div className="text-center mb-7">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center mx-auto mb-3 shadow-lg">
+            <GiSewingNeedle className="text-gold-soft text-3xl" />
+          </div>
+          <h1 className="font-display text-3xl font-bold text-ink">
+            Omkar <span className="text-primary">Tailors</span>
           </h1>
-          <p className="text-gray-400 text-sm mt-1">Admin Panel Login</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold font-semibold mt-1">
+            Boutique Admin Studio
+          </p>
         </div>
 
-        {/* Login Card */}
-        <div className="bg-white rounded-2xl shadow-2xl p-8">
-          <h2 className="text-xl font-bold text-slate-900 mb-6 text-center">
-            Welcome Back
+        <div className="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl shadow-primary/10 border border-border-theme p-7 sm:p-9">
+          <h2 className="font-display text-2xl font-bold text-ink mb-1 text-center">
+            Admin Sign In
           </h2>
+          <p className="text-xs text-muted text-center mb-6">
+            Manage orders, embroidery, measurements & gallery
+          </p>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-body mb-1">
                 Email Address
               </label>
               <input
@@ -110,15 +115,15 @@ const AdminLogin = () => {
                 value={form.email}
                 onChange={handleChange}
                 placeholder="admin@example.com"
-                className={`w-full px-4 py-3 rounded-lg border ${errors.email ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all`}
+                className={`input-theme ${errors.email ? "border-red-500" : ""}`}
               />
               {errors.email && (
-                <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+                <p className="text-xs text-red-600 mt-1">{errors.email}</p>
               )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-body mb-1">
                 Password
               </label>
               <div className="relative">
@@ -128,41 +133,46 @@ const AdminLogin = () => {
                   value={form.password}
                   onChange={handleChange}
                   placeholder="Enter your password"
-                  className={`w-full px-4 py-3 rounded-lg border ${errors.password ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all pr-12`}
+                  className={`input-theme pr-12 ${errors.password ? "border-red-500" : ""}`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-subtle hover:text-ink"
                 >
                   {showPassword ? <FaEyeSlash /> : <FaEye />}
                 </button>
               </div>
               {errors.password && (
-                <p className="text-red-500 text-xs mt-1">{errors.password}</p>
+                <p className="text-xs text-red-600 mt-1">{errors.password}</p>
               )}
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+              className="w-full py-3.5 btn-primary rounded-xl disabled:opacity-50"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <span className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></span>
-                  Logging in...
+                  <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Signing in...
                 </span>
               ) : (
-                "Login"
+                "Sign In to Dashboard"
               )}
             </button>
           </form>
-        </div>
 
-        <p className="text-center text-gray-500 text-xs mt-6">
-          &copy; {new Date().getFullYear()} Omkar Tailors — Admin Access Only
-        </p>
+          <div className="mt-6 pt-5 border-t border-border-theme text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-dark transition-colors"
+            >
+              <FaArrowLeft size={10} /> Back to Public Website
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

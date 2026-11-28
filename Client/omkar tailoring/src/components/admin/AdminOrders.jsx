@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../api/axios";
+import { adminApis } from "../../api/apiService";
 import { cleanPhone, isValidPhone, exportToCsv } from "../../utils/validators";
+import Pagination from "../common/Pagination";
+import SkeletonLoader from "../common/SkeletonLoader";
 import {
   FaPlus,
   FaTrash,
@@ -43,11 +45,42 @@ const DRESS_TYPE_PRESETS = [
 const WORK_TYPE_PRESETS = [
   "Normal Stitching",
   "Aari / Maggam Work",
-  "Piping",
   "Embroidery",
+  "Piping",
   "Fall & Pico",
   "Alteration",
 ];
+
+const COLOR_SWATCHES = [
+  { name: "Maroon", hex: "#6B1D3A" },
+  { name: "Red", hex: "#DC2626" },
+  { name: "Gold", hex: "#D4AF37" },
+  { name: "Green", hex: "#15803D" },
+  { name: "Navy Blue", hex: "#1E3A8A" },
+  { name: "Rani Pink", hex: "#DB2777" },
+  { name: "Ivory", hex: "#F5F0E6" },
+  { name: "Black", hex: "#111827" },
+  { name: "Purple", hex: "#7E22CE" },
+  { name: "Peacock Blue", hex: "#0F766E" },
+];
+
+const EMPTY_EMBROIDERY = {
+  designNumber: "",
+  width: "",
+  height: "",
+  blouseColor: "",
+  sareeColor: "",
+  threadCombination: "",
+};
+
+const hasAnyEmbroidery = (e = {}) =>
+  Boolean(
+    e &&
+      Object.values(e).some((val) => String(val || "").trim() !== "")
+  );
+
+const isEmbroideryWorkType = (workType = "") =>
+  /embroidery|aari|maggam/i.test(String(workType || ""));
 
 const MEASUREMENT_FIELDS = [
   { key: "blouseLength", label: "Blouse Length" },
@@ -116,8 +149,18 @@ const AdminOrders = () => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [workCategoryFilter, setWorkCategoryFilter] = useState("all"); // all | normal | embroidery
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [dueSoonOnly, setDueSoonOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+  });
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showSnapshotEditor, setShowSnapshotEditor] = useState(false);
@@ -145,30 +188,75 @@ const AdminOrders = () => {
     lining: false,
     piping: false,
     padded: false,
+    embroideryDetails: { ...EMPTY_EMBROIDERY },
     measurementsSnapshot: null,
   });
 
-  const fetchAll = async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchCustomers = useCallback(async () => {
+    try {
+      const res = await adminApis.getAllCustomers();
+      const payload = res.data;
+      setCustomers(Array.isArray(payload) ? payload : payload?.data || []);
+    } catch (error) {
+      toast.error("Failed to load customers");
+    }
+  }, []);
+
+  const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
-      const [ordersRes, customersRes] = await Promise.all([
-        api.get("/api/orders"),
-        api.get("/api/customers"),
-      ]);
-      setOrders(ordersRes.data);
-      setCustomers(customersRes.data);
+      const res = await adminApis.getAllOrders({
+        page,
+        limit,
+        status: statusFilter !== "All" ? statusFilter : undefined,
+        workCategory: workCategoryFilter !== "all" ? workCategoryFilter : undefined,
+        search: debouncedSearch || undefined,
+        dueSoon: dueSoonOnly ? "true" : undefined,
+      });
+      const payload = res.data;
+
+      if (Array.isArray(payload)) {
+        setOrders(payload);
+        setPagination({
+          total: payload.length,
+          page: 1,
+          limit: payload.length || limit,
+          totalPages: 1,
+        });
+      } else {
+        const list = Array.isArray(payload?.data) ? payload.data : [];
+        const meta = payload?.pagination || {};
+        setOrders(list);
+        setPagination({
+          total: meta.total ?? list.length,
+          page: meta.page ?? page,
+          limit: meta.limit ?? limit,
+          totalPages: meta.totalPages ?? 1,
+        });
+      }
     } catch (error) {
       toast.error("Failed to load orders");
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, limit, statusFilter, workCategoryFilter, debouncedSearch, dueSoonOnly]);
 
   useEffect(() => {
-    fetchAll();
-  }, []);
+    fetchCustomers();
+  }, [fetchCustomers]);
 
-  const resetForm = () => {
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const resetForm = useCallback(() => {
     setForm({
       customer: "",
       dressType: "",
@@ -182,23 +270,42 @@ const AdminOrders = () => {
       lining: false,
       piping: false,
       padded: false,
+      embroideryDetails: { ...EMPTY_EMBROIDERY },
       measurementsSnapshot: null,
     });
     setEditingId(null);
     setShowForm(false);
     setShowSnapshotEditor(false);
-  };
+  }, []);
 
-  const priceNum = Number(form.price);
-  const advanceNum = Number(form.advance === "" ? 0 : form.advance);
-  const isPriceValid = form.price !== "" && !Number.isNaN(priceNum) && priceNum > 0;
-  const isAdvanceValid = !Number.isNaN(advanceNum) && advanceNum >= 0;
-  const isAdvanceOverPrice = isPriceValid && isAdvanceValid && advanceNum > priceNum;
-  const liveBalance =
-    (Number.isNaN(priceNum) ? 0 : priceNum) -
-    (Number.isNaN(advanceNum) ? 0 : advanceNum);
+  const {
+    priceNum,
+    advanceNum,
+    isPriceValid,
+    isAdvanceValid,
+    isAdvanceOverPrice,
+    liveBalance,
+  } = useMemo(() => {
+    const p = Number(form.price);
+    const a = Number(form.advance === "" ? 0 : form.advance);
+    const pValid = form.price !== "" && !Number.isNaN(p) && p > 0;
+    const aValid = !Number.isNaN(a) && a >= 0;
+    const over = pValid && aValid && a > p;
+    const bal = (Number.isNaN(p) ? 0 : p) - (Number.isNaN(a) ? 0 : a);
+    return {
+      priceNum: p,
+      advanceNum: a,
+      isPriceValid: pValid,
+      isAdvanceValid: aValid,
+      isAdvanceOverPrice: over,
+      liveBalance: bal,
+    };
+  }, [form.price, form.advance]);
 
-  const selectedCustomer = customers.find((c) => c._id === form.customer) || null;
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c._id === form.customer) || null,
+    [customers, form.customer]
+  );
 
   const handleCopySavedMeasurements = () => {
     if (!selectedCustomer) return;
@@ -224,7 +331,7 @@ const AdminOrders = () => {
 
     try {
       setSavingQuickCustomer(true);
-      const res = await api.post("/api/customers/add", {
+      const res = await adminApis.addCustomer({
         name: trimmedName,
         phone: cleanPhone(quickCustomer.phone),
         gender: quickCustomer.gender,
@@ -270,20 +377,28 @@ const AdminOrders = () => {
     };
     if (!payload.customer) delete payload.customer;
     if (!payload.deliveryDate) delete payload.deliveryDate;
+    if (!hasAnyEmbroidery(payload.embroideryDetails)) {
+      delete payload.embroideryDetails;
+    }
     if (!hasAnyMeasurement(payload.measurementsSnapshot)) {
       delete payload.measurementsSnapshot;
     }
 
     try {
       if (editingId) {
-        await api.put(`/api/orders/${editingId}`, payload);
+        await adminApis.updateOrder(editingId, payload);
         toast.success("Order updated");
+        fetchOrders();
       } else {
-        await api.post("/api/orders/create", payload);
+        await adminApis.createOrder(payload);
         toast.success("Order created");
+        if (page !== 1) {
+          setPage(1);
+        } else {
+          fetchOrders();
+        }
       }
       resetForm();
-      fetchAll();
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to save order");
     }
@@ -291,7 +406,7 @@ const AdminOrders = () => {
 
   const handleStatusChange = async (id, status) => {
     try {
-      await api.patch(`/api/orders/${id}/status`, { status });
+      await adminApis.updateOrderStatus(id, status);
       toast.success(`Status updated to ${status}`);
       setOrders((prev) =>
         prev.map((o) => (o._id === id ? { ...o, status } : o))
@@ -316,6 +431,10 @@ const AdminOrders = () => {
       lining: Boolean(order.lining),
       piping: Boolean(order.piping),
       padded: Boolean(order.padded),
+      embroideryDetails: {
+        ...EMPTY_EMBROIDERY,
+        ...(order.embroideryDetails || {}),
+      },
       measurementsSnapshot: hasSnapshot
         ? normalizeMeasurements(order.measurementsSnapshot)
         : null,
@@ -325,16 +444,23 @@ const AdminOrders = () => {
     setShowSnapshotEditor(hasSnapshot);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this order?")) return;
-    try {
-      await api.delete(`/api/orders/${id}`);
-      toast.success("Order deleted");
-      setOrders((prev) => prev.filter((o) => o._id !== id));
-    } catch (error) {
-      toast.error("Failed to delete order");
-    }
-  };
+  const handleDelete = useCallback(
+    async (id) => {
+      if (!window.confirm("Delete this order?")) return;
+      try {
+        await adminApis.deleteOrder(id);
+        toast.success("Order deleted");
+        if (orders.length === 1 && page > 1) {
+          setPage((p) => Math.max(1, p - 1));
+        } else {
+          fetchOrders();
+        }
+      } catch (error) {
+        toast.error("Failed to delete order");
+      }
+    },
+    [orders.length, page, fetchOrders]
+  );
 
   const buildTrackingMessage = (order) => {
     const balance = order.balance ?? order.price - (order.advance || 0);
@@ -342,12 +468,23 @@ const AdminOrders = () => {
       ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
       : "To be confirmed";
     const trackUrl = `${window.location.origin}/track-order`;
+    const emb = order.embroideryDetails;
+    const embLines = hasAnyEmbroidery(emb)
+      ? [
+          emb.designNumber ? `Design No: ${emb.designNumber}` : null,
+          emb.width || emb.height ? `Size: ${emb.width || "-"} x ${emb.height || "-"} in` : null,
+          emb.blouseColor ? `Blouse Color: ${emb.blouseColor}` : null,
+          emb.sareeColor ? `Saree Color: ${emb.sareeColor}` : null,
+          emb.threadCombination ? `Thread: ${emb.threadCombination}` : null,
+        ].filter(Boolean)
+      : [];
 
     return [
       `Hello ${order.customer?.name || "Customer"},`,
       `Your tailoring order update:`,
       `Order ID: ${order.orderId}`,
-      `Dress: ${order.dressType}`,
+      `Dress: ${order.dressType}${order.workType ? ` (${order.workType})` : ""}`,
+      ...embLines,
       `Status: ${order.status}`,
       `Delivery Date: ${delivery}`,
       `Balance Due: ₹${balance}`,
@@ -464,6 +601,11 @@ const AdminOrders = () => {
     <div class="row"><span class="label">Dress Type:</span><strong>${escapeHtml(order.dressType)}</strong></div>
     <div class="row"><span class="label">Work Type:</span><span>${escapeHtml(order.workType || "Standard")}</span></div>
     ${options ? `<div class="row"><span class="label">Options:</span><span>${escapeHtml(options)}</span></div>` : ""}
+    ${order.embroideryDetails?.designNumber ? `<div class="row"><span class="label">Design No:</span><strong>${escapeHtml(order.embroideryDetails.designNumber)}</strong></div>` : ""}
+    ${order.embroideryDetails?.width || order.embroideryDetails?.height ? `<div class="row"><span class="label">Design Size:</span><span>${escapeHtml(order.embroideryDetails.width || "-")} × ${escapeHtml(order.embroideryDetails.height || "-")} in</span></div>` : ""}
+    ${order.embroideryDetails?.blouseColor ? `<div class="row"><span class="label">Blouse Color:</span><span>${escapeHtml(order.embroideryDetails.blouseColor)}</span></div>` : ""}
+    ${order.embroideryDetails?.sareeColor ? `<div class="row"><span class="label">Saree Color:</span><span>${escapeHtml(order.embroideryDetails.sareeColor)}</span></div>` : ""}
+    ${order.embroideryDetails?.threadCombination ? `<div class="row"><span class="label">Thread Match:</span><span>${escapeHtml(order.embroideryDetails.threadCombination)}</span></div>` : ""}
     ${order.notes ? `<div class="row"><span class="label">Notes:</span><span>${escapeHtml(order.notes)}</span></div>` : ""}
   </div>
 
@@ -493,35 +635,20 @@ const AdminOrders = () => {
     printWin.document.close();
   };
 
-  const todayDate = new Date();
-  const tomorrowDate = new Date();
-  tomorrowDate.setDate(todayDate.getDate() + 1);
-  const todayYmd = toLocalYmd(todayDate);
-  const tomorrowYmd = toLocalYmd(tomorrowDate);
+  const todayYmd = useMemo(() => toLocalYmd(new Date()), []);
 
-  const filteredOrders = orders.filter((o) => {
-    if (statusFilter !== "All" && o.status !== statusFilter) return false;
+  const visibleOrders = useMemo(() => {
+    if (workCategoryFilter === "all") return orders;
+    return orders.filter((o) => {
+      const isEmb =
+        isEmbroideryWorkType(o.workType) ||
+        hasAnyEmbroidery(o.embroideryDetails);
+      return workCategoryFilter === "embroidery" ? isEmb : !isEmb;
+    });
+  }, [orders, workCategoryFilter]);
 
-    if (dueSoonOnly) {
-      const ymd = toLocalYmd(o.deliveryDate);
-      if (ymd !== todayYmd && ymd !== tomorrowYmd) return false;
-    }
-
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      const matches =
-        o.orderId?.toLowerCase().includes(q) ||
-        o.customer?.name?.toLowerCase().includes(q) ||
-        o.customer?.phone?.toLowerCase().includes(q) ||
-        o.dressType?.toLowerCase().includes(q);
-      if (!matches) return false;
-    }
-
-    return true;
-  });
-
-  const handleExportCsv = () => {
-    if (filteredOrders.length === 0) {
+  const handleExportCsv = useCallback(() => {
+    if (orders.length === 0) {
       toast.error("No orders to export");
       return;
     }
@@ -542,7 +669,7 @@ const AdminOrders = () => {
       { key: "notes", label: "Notes" },
     ];
 
-    const rows = filteredOrders.map((o) => ({
+    const rows = orders.map((o) => ({
       orderId: o.orderId || "",
       customerName: o.customer?.name || "Walk-in",
       customerPhone: o.customer?.phone || "",
@@ -566,7 +693,12 @@ const AdminOrders = () => {
 
     exportToCsv(`orders-${todayYmd}.csv`, rows, headers);
     toast.success(`Exported ${rows.length} order(s)`);
-  };
+  }, [orders, todayYmd]);
+
+  const handleLimitChange = useCallback((newLimit) => {
+    setLimit(newLimit);
+    setPage(1);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -658,19 +790,43 @@ const AdminOrders = () => {
             </div>
 
             <div>
-              <input
-                type="text"
-                list="workTypeSuggestions"
-                placeholder="Work Type (e.g. Aari / Maggam Work)"
-                value={form.workType}
-                onChange={(e) => setForm({ ...form, workType: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-              />
-              <datalist id="workTypeSuggestions">
+              <select
+                value={
+                  WORK_TYPE_PRESETS.includes(form.workType)
+                    ? form.workType
+                    : form.workType !== ""
+                    ? "Custom"
+                    : ""
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    workType: val,
+                  }));
+                }}
+                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none bg-white"
+              >
+                <option value="">-- Select Work Type --</option>
                 {WORK_TYPE_PRESETS.map((preset) => (
-                  <option key={preset} value={preset} />
+                  <option key={preset} value={preset}>
+                    {preset}
+                  </option>
                 ))}
-              </datalist>
+                <option value="Custom">Other / Custom</option>
+              </select>
+              {form.workType !== "" &&
+                !WORK_TYPE_PRESETS.includes(form.workType) && (
+                  <input
+                    type="text"
+                    placeholder="Enter custom work type..."
+                    value={form.workType === "Custom" ? "" : form.workType}
+                    onChange={(e) =>
+                      setForm({ ...form, workType: e.target.value || "Custom" })
+                    }
+                    className="mt-2 w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none text-sm"
+                  />
+                )}
             </div>
 
             <select
@@ -747,6 +903,209 @@ const AdminOrders = () => {
               className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
           </div>
+
+          {/* Embroidery / Aari Design & Thread Matching (auto-shown for Embroidery/Aari Work) */}
+          {(isEmbroideryWorkType(form.workType) ||
+            hasAnyEmbroidery(form.embroideryDetails)) && (
+            <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/40 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-slate-900 text-sm">
+                    Embroidery / Aari Design & Thread Combination
+                  </h4>
+                  <p className="text-xs text-gray-500">
+                    Enter design number (alphabets + numbers), dimensions, and blouse/saree colors for thread matching.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const b = form.embroideryDetails?.blouseColor?.trim();
+                    const s = form.embroideryDetails?.sareeColor?.trim();
+                    const parts = ["Gold Zari"];
+                    if (b) parts.push(b);
+                    if (s && s.toLowerCase() !== b?.toLowerCase()) parts.push(s);
+                    setForm((prev) => ({
+                      ...prev,
+                      embroideryDetails: {
+                        ...prev.embroideryDetails,
+                        threadCombination: `${parts.join(" + ")} Silk Resham`,
+                      },
+                    }));
+                  }}
+                  className="px-3 py-1.5 bg-purple-600 text-white rounded-lg text-xs font-semibold hover:bg-purple-700"
+                >
+                  Suggest Matching Thread
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  placeholder="Design No. (e.g. A-104, EMB-22B)"
+                  value={form.embroideryDetails?.designNumber || ""}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      embroideryDetails: {
+                        ...prev.embroideryDetails,
+                        designNumber: e.target.value,
+                      },
+                    }))
+                  }
+                  className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+                />
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="100"
+                  placeholder="Width (inches)"
+                  value={form.embroideryDetails?.width || ""}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      embroideryDetails: {
+                        ...prev.embroideryDetails,
+                        width: e.target.value,
+                      },
+                    }))
+                  }
+                  className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+                />
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="100"
+                  placeholder="Height (inches)"
+                  value={form.embroideryDetails?.height || ""}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      embroideryDetails: {
+                        ...prev.embroideryDetails,
+                        height: e.target.value,
+                      },
+                    }))
+                  }
+                  className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    placeholder="Blouse Color (e.g. Maroon)"
+                    value={form.embroideryDetails?.blouseColor || ""}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        embroideryDetails: {
+                          ...prev.embroideryDetails,
+                          blouseColor: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {COLOR_SWATCHES.map((swatch) => (
+                      <button
+                        key={`blouse-${swatch.name}`}
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            embroideryDetails: {
+                              ...prev.embroideryDetails,
+                              blouseColor: swatch.name,
+                            },
+                          }))
+                        }
+                        title={swatch.name}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border ${
+                          form.embroideryDetails?.blouseColor === swatch.name
+                            ? "border-purple-600 bg-purple-100 font-semibold"
+                            : "border-gray-200 bg-white"
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-gray-300"
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                        {swatch.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    placeholder="Saree Color (e.g. Gold)"
+                    value={form.embroideryDetails?.sareeColor || ""}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        embroideryDetails: {
+                          ...prev.embroideryDetails,
+                          sareeColor: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {COLOR_SWATCHES.map((swatch) => (
+                      <button
+                        key={`saree-${swatch.name}`}
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            embroideryDetails: {
+                              ...prev.embroideryDetails,
+                              sareeColor: swatch.name,
+                            },
+                          }))
+                        }
+                        title={swatch.name}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border ${
+                          form.embroideryDetails?.sareeColor === swatch.name
+                            ? "border-purple-600 bg-purple-100 font-semibold"
+                            : "border-gray-200 bg-white"
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-gray-300"
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                        {swatch.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                placeholder="Matching Thread Combination (e.g. Gold Zari + Maroon + Green Resham)"
+                value={form.embroideryDetails?.threadCombination || ""}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    embroideryDetails: {
+                      ...prev.embroideryDetails,
+                      threadCombination: e.target.value,
+                    },
+                  }))
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-purple-400 outline-none"
+              />
+            </div>
+          )}
 
           {/* Live Balance Due Preview */}
           <div
@@ -946,13 +1305,43 @@ const AdminOrders = () => {
         </form>
       )}
 
+      {/* Work Category Tabs (Normal Stitching vs Embroidery & Aari) */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: "all", label: "All Orders" },
+          { key: "normal", label: "Normal Stitching (Blouses & Outfits)" },
+          { key: "embroidery", label: "Embroidery & Aari Work" },
+        ].map((cat) => (
+          <button
+            key={cat.key}
+            type="button"
+            onClick={() => {
+              setWorkCategoryFilter(cat.key);
+              setPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              workCategoryFilter === cat.key
+                ? cat.key === "embroidery"
+                  ? "bg-purple-600 text-white shadow-sm"
+                  : "bg-slate-900 text-white shadow-sm"
+                : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
+            }`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
       {/* Search & Filters */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           {["All", ...STATUSES].map((status) => (
             <button
               key={status}
-              onClick={() => setStatusFilter(status)}
+              onClick={() => {
+                setStatusFilter(status);
+                setPage(1);
+              }}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 statusFilter === status
                   ? "bg-amber-500 text-slate-900"
@@ -965,7 +1354,10 @@ const AdminOrders = () => {
 
           <button
             type="button"
-            onClick={() => setDueSoonOnly((prev) => !prev)}
+            onClick={() => {
+              setDueSoonOnly((prev) => !prev);
+              setPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border transition-all ${
               dueSoonOnly
                 ? "bg-red-500 text-white border-red-500"
@@ -981,7 +1373,10 @@ const AdminOrders = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search ID, name, phone, dress..."
             className="w-full pl-10 pr-4 py-2 bg-white rounded-lg border border-gray-200 focus:ring-2 focus:ring-amber-400 outline-none text-sm"
           />
@@ -990,152 +1385,200 @@ const AdminOrders = () => {
 
       {/* Orders Table */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : filteredOrders.length === 0 ? (
+        <SkeletonLoader type="table" rows={6} />
+      ) : visibleOrders.length === 0 ? (
         <div className="bg-white p-12 rounded-xl text-center text-gray-500 border border-gray-100">
           No orders found.
         </div>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase">
-                <th className="py-3 px-4">Order ID</th>
-                <th className="py-3 px-4">Customer</th>
-                <th className="py-3 px-4">Dress / Work</th>
-                <th className="py-3 px-4">Price</th>
-                <th className="py-3 px-4">Balance</th>
-                <th className="py-3 px-4">Delivery</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {filteredOrders.map((order) => (
-                <tr key={order._id} className="hover:bg-gray-50">
-                  <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
-                    <div>{order.orderId}</div>
-                    {order.isUrgent && (
-                      <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold uppercase">
-                        Urgent
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-medium text-slate-900">
-                      {order.customer?.name || "Walk-in"}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      {order.customer?.phone || ""}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-medium text-slate-800">
-                      {order.dressType}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      {order.workType || "Standard"}
-                    </div>
-                    {(order.lining || order.piping || order.padded) && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {order.lining && (
-                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
-                            Lining
-                          </span>
-                        )}
-                        {order.piping && (
-                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
-                            Piping
-                          </span>
-                        )}
-                        {order.padded && (
-                          <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
-                            Padded
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-slate-800">
-                    ₹{order.price}
-                    <div className="text-xs text-gray-400">
-                      Adv: ₹{order.advance || 0}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-red-600">
-                    ₹{order.balance ?? order.price - (order.advance || 0)}
-                  </td>
-                  <td className="py-3 px-4 text-xs text-gray-600">
-                    {order.deliveryDate
-                      ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
-                      : "—"}
-                  </td>
-                  <td className="py-3 px-4">
-                    <select
-                      value={order.status}
-                      onChange={(e) =>
-                        handleStatusChange(order._id, e.target.value)
-                      }
-                      className={`px-2.5 py-1 rounded-full text-xs font-semibold outline-none cursor-pointer ${
-                        statusBadge[order.status] || "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handlePrintSlip(order)}
-                      className="text-amber-600 hover:text-amber-800"
-                      title="Print Slip"
-                    >
-                      <FaPrint className="inline" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyTracking(order)}
-                      className="text-slate-600 hover:text-slate-900"
-                      title="Copy Tracking Message"
-                    >
-                      <FaCopy className="inline" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleWhatsAppShare(order)}
-                      className="text-emerald-600 hover:text-emerald-800"
-                      title="Share via WhatsApp"
-                    >
-                      <FaWhatsapp className="inline text-base" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(order)}
-                      className="text-blue-600 hover:text-blue-800"
-                      title="Edit"
-                    >
-                      <FaEdit className="inline" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(order._id)}
-                      className="text-red-600 hover:text-red-800"
-                      title="Delete"
-                    >
-                      <FaTrash className="inline" />
-                    </button>
-                  </td>
+        <>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase">
+                  <th className="py-3 px-4">Sl. No.</th>
+                  <th className="py-3 px-4">Order ID</th>
+                  <th className="py-3 px-4">Customer</th>
+                  <th className="py-3 px-4">Dress / Work</th>
+                  <th className="py-3 px-4">Price</th>
+                  <th className="py-3 px-4">Balance</th>
+                  <th className="py-3 px-4">Delivery</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-sm">
+                {visibleOrders.map((order, index) => {
+                  const slNo = (page - 1) * limit + index + 1;
+                  return (
+                    <tr key={order._id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 text-gray-500 font-medium">
+                        {slNo}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
+                        <div>{order.orderId}</div>
+                        {order.isUrgent && (
+                          <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold uppercase">
+                            Urgent
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-slate-900">
+                          {order.customer?.name || "Walk-in"}
+                        </div>
+                        <div className="text-xs text-gray-400">
+                          {order.customer?.phone || ""}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-slate-800">
+                            {order.dressType}
+                          </span>
+                          {isEmbroideryWorkType(order.workType) ||
+                          hasAnyEmbroidery(order.embroideryDetails) ? (
+                            <span className="px-1.5 py-0.5 bg-purple-100 text-purple-800 rounded text-[10px] font-semibold">
+                              Embroidery / Aari
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-medium">
+                              Normal Stitching
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-gray-400">
+                          {order.workType || "Standard"}
+                        </div>
+                        {hasAnyEmbroidery(order.embroideryDetails) && (
+                          <div className="text-[11px] text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-1 mt-1 space-y-0.5">
+                            {order.embroideryDetails.designNumber && (
+                              <div>
+                                <strong>Design:</strong> {order.embroideryDetails.designNumber}
+                                {(order.embroideryDetails.width || order.embroideryDetails.height) &&
+                                  ` (${order.embroideryDetails.width || "-"}×${order.embroideryDetails.height || "-"}")`}
+                              </div>
+                            )}
+                            {(order.embroideryDetails.blouseColor || order.embroideryDetails.sareeColor) && (
+                              <div>
+                                Blouse: {order.embroideryDetails.blouseColor || "—"} · Saree:{" "}
+                                {order.embroideryDetails.sareeColor || "—"}
+                              </div>
+                            )}
+                            {order.embroideryDetails.threadCombination && (
+                              <div>Thread: {order.embroideryDetails.threadCombination}</div>
+                            )}
+                          </div>
+                        )}
+                        {(order.lining || order.piping || order.padded) && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {order.lining && (
+                              <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                                Lining
+                              </span>
+                            )}
+                            {order.piping && (
+                              <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                                Piping
+                              </span>
+                            )}
+                            {order.padded && (
+                              <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-medium">
+                                Padded
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-800">
+                        ₹{order.price}
+                        <div className="text-xs text-gray-400">
+                          Adv: ₹{order.advance || 0}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-red-600">
+                        ₹{order.balance ?? order.price - (order.advance || 0)}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-600">
+                        {order.deliveryDate
+                          ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
+                          : "—"}
+                      </td>
+                      <td className="py-3 px-4">
+                        <select
+                          value={order.status}
+                          onChange={(e) =>
+                            handleStatusChange(order._id, e.target.value)
+                          }
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold outline-none cursor-pointer ${
+                            statusBadge[order.status] || "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePrintSlip(order)}
+                          className="text-amber-600 hover:text-amber-800"
+                          title="Print Slip"
+                        >
+                          <FaPrint className="inline" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyTracking(order)}
+                          className="text-slate-600 hover:text-slate-900"
+                          title="Copy Tracking Message"
+                        >
+                          <FaCopy className="inline" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWhatsAppShare(order)}
+                          className="text-emerald-600 hover:text-emerald-800"
+                          title="Share via WhatsApp"
+                        >
+                          <FaWhatsapp className="inline text-base" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(order)}
+                          className="text-blue-600 hover:text-blue-800"
+                          title="Edit"
+                        >
+                          <FaEdit className="inline" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(order._id)}
+                          className="text-red-600 hover:text-red-800"
+                          title="Delete"
+                        >
+                          <FaTrash className="inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <Pagination
+            page={page}
+            limit={limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            onLimitChange={handleLimitChange}
+          />
+        </>
       )}
 
       {/* Quick Add Customer Modal */}

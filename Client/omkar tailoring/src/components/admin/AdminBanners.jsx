@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../api/axios";
+import { adminApis } from "../../api/apiService";
 import { FaTrash, FaEye, FaEyeSlash, FaUpload, FaEdit, FaCheck, FaTimes } from "react-icons/fa";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -24,7 +24,7 @@ const AdminBanners = () => {
   const fetchBanners = async () => {
     try {
       setLoading(true);
-      const res = await api.get("/api/banners/admin/all");
+      const res = await adminApis.getAllBanners();
       setBanners(res.data);
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -93,9 +93,7 @@ const AdminBanners = () => {
 
     try {
       setUploading(true);
-      await api.post("/api/banners/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      await adminApis.uploadBanner(formData);
       toast.success("Banner uploaded!");
       setFile(null);
       setPreview("");
@@ -114,7 +112,7 @@ const AdminBanners = () => {
 
   const handleToggle = async (id) => {
     try {
-      const res = await api.patch(`/api/banners/${id}/toggle`);
+      const res = await adminApis.toggleBanner(id);
       toast.success(res.data.message);
       setBanners((prev) =>
         prev.map((b) => (b._id === id ? res.data.banner : b))
@@ -130,7 +128,7 @@ const AdminBanners = () => {
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this banner permanently?")) return;
     try {
-      await api.delete(`/api/banners/${id}`);
+      await adminApis.deleteBanner(id);
       toast.success("Banner deleted");
       setBanners((prev) => prev.filter((b) => b._id !== id));
     } catch (error) {
@@ -162,7 +160,7 @@ const AdminBanners = () => {
     }
 
     try {
-      const res = await api.put(`/api/banners/${id}`, {
+      const res = await adminApis.updateBanner(id, {
         ...editData,
         title: editData.title.trim(),
         subtitle: editData.subtitle.trim(),

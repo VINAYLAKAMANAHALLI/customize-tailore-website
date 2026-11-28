@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../api/axios";
+import { adminApis } from "../../api/apiService";
 import { FaSave, FaStore, FaMapMarkerAlt } from "react-icons/fa";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
@@ -28,7 +28,7 @@ const AdminSettings = () => {
     const fetchSettings = async () => {
       try {
         setLoading(true);
-        const res = await api.get("/api/settings");
+        const res = await adminApis.getSettings();
         const data = res.data?.settings || res.data || {};
         setForm({
           shopName: data.shopName || "",
@@ -95,7 +95,7 @@ const AdminSettings = () => {
 
     try {
       setSaving(true);
-      await api.put("/api/settings", {
+      await adminApis.updateSettings({
         ...form,
         phone: form.phone.trim(),
         whatsapp: form.whatsapp.trim(),

@@ -1,10 +1,50 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   MASTER COLOR THEME — Change colors here to update the entire website!
+   ========================================================================== */
+:root {
+  --color-primary: #6b1d3a;       /* Royal Burgundy (buttons, highlights, active nav) */
+  --color-primary-dark: #53152c;  /* Deep Burgundy (hover states) */
+  --color-gold: #c59b27;          /* Antique Gold (accents, stars, badges) */
+  --color-gold-light: #d4af37;    /* Bright Gold (gradients) */
+  --color-gold-soft: #f4d58d;     /* Soft Gold (dark-bg highlights) */
+  --color-ivory: #fdfbf7;         /* Main Page Background */
+  --color-blush: #f9efea;         /* Soft Champagne Section Background */
+  --color-blush-deep: #f3e4db;    /* Hero / Accent Surface */
+  --color-footer: #f6ece6;        /* Footer Background */
+  --color-ink: #241b20;           /* Primary Headings & Dark Text */
+  --color-body: #3b2c33;          /* Body Copy */
+  --color-muted: #5e4b56;         /* Secondary Text */
+  --color-subtle: #7a6671;        /* Captions & Dates */
+  --color-border-theme: #eedfd6;  /* Soft Card & Section Borders */
+  --color-border-strong: #e6d4ca; /* Input & Pill Borders */
+}
+
+/* Expose CSS variables as Tailwind v4 utility classes (bg-primary, text-ink, etc.) */
+@theme {
+  --color-primary: var(--color-primary);
+  --color-primary-dark: var(--color-primary-dark);
+  --color-gold: var(--color-gold);
+  --color-gold-light: var(--color-gold-light);
+  --color-gold-soft: var(--color-gold-soft);
+  --color-ivory: var(--color-ivory);
+  --color-blush: var(--color-blush);
+  --color-blush-deep: var(--color-blush-deep);
+  --color-footer: var(--color-footer);
+  --color-ink: var(--color-ink);
+  --color-body: var(--color-body);
+  --color-muted: var(--color-muted);
+  --color-subtle: var(--color-subtle);
+  --color-border-theme: var(--color-border-theme);
+  --color-border-strong: var(--color-border-strong);
+}
+
 @layer base {
   body {
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #fdfbf7;
-    color: #241b20;
+    background-color: var(--color-ivory);
+    color: var(--color-ink);
     overflow-x: hidden;
   }
 
@@ -16,7 +56,50 @@
   }
 }
 
-/* 3D Perspective & Atelier Animations */
+/* ==========================================================================
+   COMMON REUSABLE UI CLASSES
+   ========================================================================== */
+.btn-primary {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 9999px;
+  transition: all 0.25s ease;
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.btn-primary:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.btn-gold {
+  background: linear-gradient(90deg, var(--color-gold), var(--color-gold-light));
+  color: var(--color-ink);
+  font-weight: 600;
+  border-radius: 9999px;
+  transition: all 0.25s ease;
+}
+.btn-gold:hover {
+  filter: brightness(1.05);
+}
+
+.input-theme {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-ivory);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-ink);
+  outline: none;
+  transition: all 0.2s ease;
+}
+.input-theme:focus {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+/* ==========================================================================
+   3D PERSPECTIVE & ATELIER ANIMATIONS
+   ========================================================================== */
 .perspective-1000 {
   perspective: 1000px;
 }
@@ -32,7 +115,7 @@
 
 .card-3d:hover {
   transform: perspective(1000px) rotateX(4deg) rotateY(-5deg) translateY(-6px);
-  box-shadow: 0 24px 48px -12px rgba(107, 29, 58, 0.16);
+  box-shadow: 0 24px 48px -12px color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 
 .hero-tilt-3d {
@@ -64,12 +147,6 @@
   }
 }
 
-@keyframes stitchDash {
-  to {
-    stroke-dashoffset: -40;
-  }
-}
-
 @keyframes fadeUp {
   from {
     opacity: 0;
@@ -96,8 +173,8 @@
 .stitch-border {
   background-image: repeating-linear-gradient(
     90deg,
-    #c59b27 0px,
-    #c59b27 8px,
+    var(--color-gold) 0px,
+    var(--color-gold) 8px,
     transparent 8px,
     transparent 14px
   );

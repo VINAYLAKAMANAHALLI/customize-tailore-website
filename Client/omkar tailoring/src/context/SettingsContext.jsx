@@ -1,7 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import axios from "axios";
-
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { webApis } from "../api/apiService";
 
 const DEFAULT_SETTINGS = {
   shopName: "Omkar Ladies Tailors",
@@ -38,7 +36,7 @@ export const SettingsProvider = ({ children }) => {
   const refreshSettings = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API}/api/settings`);
+      const res = await webApis.getShopSettings();
       setSettings(mergeSettings(res.data));
     } catch {
       // Keep fallback defaults if API is unreachable

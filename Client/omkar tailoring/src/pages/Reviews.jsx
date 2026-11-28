@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import toast from "react-hot-toast";
 import { FaStar, FaQuoteLeft } from "react-icons/fa";
+import { webApis } from "../api/apiService";
+import PageHeader from "../components/common/PageHeader";
+import LoadingSpinner from "../components/common/LoadingSpinner";
+import EmptyState from "../components/common/EmptyState";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const cleanPhone = (value = "") => {
@@ -30,7 +32,7 @@ const Reviews = () => {
 
   const fetchReviews = async () => {
     try {
-      const res = await axios.get(`${API}/api/reviews`);
+      const res = await webApis.getPublicReviews();
       setReviews(res.data);
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -85,7 +87,7 @@ const Reviews = () => {
 
     try {
       setSubmitting(true);
-      await axios.post(`${API}/api/reviews/submit`, {
+      await webApis.submitReview({
         customerName: form.customerName.trim(),
         phone: cleanPhone(form.phone),
         rating: Number(form.rating),
@@ -106,42 +108,33 @@ const Reviews = () => {
   };
 
   return (
-    <div className="bg-[#FDFBF7] min-h-screen">
-      {/* Header */}
-      <section className="bg-gradient-to-br from-[#F9EFEA] via-[#FDFBF7] to-[#F4E6DC] py-16 md:py-24 border-b border-[#EEDFD6]">
-        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 text-center animate-fade-up">
-          <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-[#E6D4CA] text-[#6B1D3A] text-xs font-semibold uppercase tracking-widest mb-4 shadow-sm">
-            Client Love
-          </span>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#241B20] mb-4">
-            Customer <span className="text-[#6B1D3A]">Reviews</span>
-          </h1>
-          <p className="text-[#5E4B56] max-w-2xl mx-auto text-base sm:text-lg">
-            Stories and feedback from women who trust us with their everyday
-            and bridal outfits.
-          </p>
-        </div>
-      </section>
+    <div className="bg-ivory min-h-screen">
+      <PageHeader
+        badge="Client Love"
+        title="Customer"
+        highlight="Reviews"
+        subtitle="Stories and feedback from women who trust us with their everyday and bridal outfits."
+      />
 
       <section className="py-14 md:py-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <button
               onClick={() => setShowForm(!showForm)}
-              className="px-7 py-3 bg-[#6B1D3A] text-white font-semibold rounded-full hover:bg-[#53152C] transition-all shadow-md"
+              className="px-7 py-3 btn-primary"
             >
               {showForm ? "Close Form" : "✍️ Share Your Review"}
             </button>
           </div>
 
           {showForm && (
-            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-[#EEDFD6] mb-12 max-w-xl mx-auto animate-fade-up">
-              <h3 className="font-display text-2xl font-bold text-[#241B20] mb-5">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-border-theme mb-12 max-w-xl mx-auto animate-fade-up">
+              <h3 className="font-display text-2xl font-bold text-ink mb-5">
                 Share Your Experience
               </h3>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
+                  <label className="block text-sm font-medium text-body mb-1">
                     Your Name
                   </label>
                   <input
@@ -150,8 +143,8 @@ const Reviews = () => {
                     value={form.customerName}
                     onChange={handleChange}
                     placeholder="Enter your name"
-                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none ${
-                      errors.customerName ? "border-red-500" : "border-[#E6D4CA]"
+                    className={`input-theme ${
+                      errors.customerName ? "border-red-500" : ""
                     }`}
                   />
                   {errors.customerName && (
@@ -160,7 +153,7 @@ const Reviews = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
+                  <label className="block text-sm font-medium text-body mb-1">
                     Phone Number
                   </label>
                   <input
@@ -169,8 +162,8 @@ const Reviews = () => {
                     value={form.phone}
                     onChange={handleChange}
                     placeholder="10-digit mobile number"
-                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none ${
-                      errors.phone ? "border-red-500" : "border-[#E6D4CA]"
+                    className={`input-theme ${
+                      errors.phone ? "border-red-500" : ""
                     }`}
                   />
                   {errors.phone && (
@@ -179,7 +172,7 @@ const Reviews = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
+                  <label className="block text-sm font-medium text-body mb-1">
                     Rating
                   </label>
                   <div className="flex gap-2">
@@ -194,7 +187,7 @@ const Reviews = () => {
                           size={28}
                           className={
                             star <= form.rating
-                              ? "text-[#C59B27]"
+                              ? "text-gold"
                               : "text-gray-300"
                           }
                         />
@@ -204,7 +197,7 @@ const Reviews = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
+                  <label className="block text-sm font-medium text-body mb-1">
                     Your Review
                   </label>
                   <textarea
@@ -214,8 +207,8 @@ const Reviews = () => {
                     rows="4"
                     placeholder="Tell us about your fitting and stitching experience..."
                     maxLength={500}
-                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none resize-none ${
-                      errors.reviewText ? "border-red-500" : "border-[#E6D4CA]"
+                    className={`input-theme resize-none ${
+                      errors.reviewText ? "border-red-500" : ""
                     }`}
                   />
                   <div className="flex justify-between items-center mt-1">
@@ -224,7 +217,7 @@ const Reviews = () => {
                     ) : (
                       <span />
                     )}
-                    <p className="text-xs text-[#7A6671]">
+                    <p className="text-xs text-subtle">
                       {form.reviewText.length}/500
                     </p>
                   </div>
@@ -233,7 +226,7 @@ const Reviews = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 bg-[#6B1D3A] text-white font-semibold rounded-xl hover:bg-[#53152C] transition-all disabled:opacity-50"
+                  className="w-full py-3 btn-primary rounded-xl disabled:opacity-50"
                 >
                   {submitting ? "Submitting..." : "Submit Review"}
                 </button>
@@ -242,26 +235,19 @@ const Reviews = () => {
           )}
 
           {loading ? (
-            <div className="text-center py-20">
-              <div className="inline-block w-10 h-10 border-4 border-[#6B1D3A] border-t-transparent rounded-full animate-spin" />
-              <p className="text-[#5E4B56] mt-4 text-sm">Loading reviews...</p>
-            </div>
+            <LoadingSpinner message="Loading reviews..." />
           ) : reviews.length === 0 ? (
-            <div className="text-center py-20 bg-white rounded-3xl border border-[#EEDFD6] max-w-xl mx-auto p-8">
-              <p className="text-[#5E4B56] text-lg">
-                No reviews yet. Be the first to share your experience!
-              </p>
-            </div>
+            <EmptyState message="No reviews yet. Be the first to share your experience!" />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {reviews.map((review) => (
                 <div
                   key={review._id}
-                  className="card-3d bg-white rounded-2xl p-6 shadow-sm border border-[#EEDFD6] flex flex-col justify-between"
+                  className="card-3d bg-white rounded-2xl p-6 shadow-sm border border-border-theme flex flex-col justify-between"
                 >
                   <div>
-                    <FaQuoteLeft className="text-[#C59B27] text-xl mb-3" />
-                    <p className="text-[#4A3842] text-sm leading-relaxed mb-4">
+                    <FaQuoteLeft className="text-gold text-xl mb-3" />
+                    <p className="text-body text-sm leading-relaxed mb-4">
                       "{review.reviewText}"
                     </p>
                   </div>
@@ -271,16 +257,16 @@ const Reviews = () => {
                         <FaStar
                           key={i}
                           className={
-                            i < review.rating ? "text-[#C59B27]" : "text-gray-200"
+                            i < review.rating ? "text-gold" : "text-gray-200"
                           }
                           size={14}
                         />
                       ))}
                     </div>
-                    <p className="font-semibold text-[#241B20] text-sm">
+                    <p className="font-semibold text-ink text-sm">
                       {review.customerName}
                     </p>
-                    <p className="text-[#7A6671] text-xs">
+                    <p className="text-subtle text-xs">
                       {new Date(review.createdAt).toLocaleDateString("en-IN", {
                         year: "numeric",
                         month: "long",

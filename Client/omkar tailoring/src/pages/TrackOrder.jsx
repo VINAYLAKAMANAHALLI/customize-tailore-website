@@ -1,21 +1,32 @@
 import React, { useState } from "react";
-import axios from "axios";
 import {
   FaSearch,
   FaCheckCircle,
   FaClock,
   FaBolt,
   FaWhatsapp,
+  FaPalette,
+  FaPencilRuler,
+  FaStar,
 } from "react-icons/fa";
 import { GiScissors, GiSewingMachine, GiDress } from "react-icons/gi";
 import { useSettings } from "../context/SettingsContext";
+import { webApis } from "../api/apiService";
+import PageHeader from "../components/common/PageHeader";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-const STEPS = [
+const TAILORING_STEPS = [
   { key: "Pending", label: "Order Received", icon: <FaClock /> },
   { key: "Cutting", label: "Cutting", icon: <GiScissors /> },
   { key: "Stitching", label: "Stitching", icon: <GiSewingMachine /> },
+  { key: "Ready", label: "Ready for Pickup", icon: <GiDress /> },
+  { key: "Delivered", label: "Delivered", icon: <FaCheckCircle /> },
+];
+
+const EMBROIDERY_STEPS = [
+  { key: "Pending", label: "Order Received", icon: <FaClock /> },
+  { key: "Tracing", label: "Tracing", icon: <FaPencilRuler /> },
+  { key: "Working", label: "Working", icon: <FaPalette /> },
+  { key: "Finishing", label: "Finishing", icon: <FaStar /> },
   { key: "Ready", label: "Ready for Pickup", icon: <GiDress /> },
   { key: "Delivered", label: "Delivered", icon: <FaCheckCircle /> },
 ];
@@ -33,7 +44,9 @@ const TrackOrder = () => {
     e.preventDefault();
     const trimmed = orderId.trim();
     if (!trimmed) {
-      setError("Please enter your Order ID (e.g. ORD-2026-001)");
+      setError(
+        "Please enter your Order / Tracking ID (e.g. ORD-2026-001 or EMB-2026-001)"
+      );
       return;
     }
 
@@ -41,63 +54,55 @@ const TrackOrder = () => {
       setLoading(true);
       setError("");
       setOrder(null);
-      const res = await axios.get(
-        `${API}/api/orders/track/${encodeURIComponent(trimmed)}`
-      );
+      const res = await webApis.trackOrderById(trimmed);
       setOrder(res.data);
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Order not found. Please check your Order ID."
+          "Order not found. Please check your Order / Tracking ID."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const isEmbroidery = order?.orderType === "embroidery";
+  const steps = isEmbroidery ? EMBROIDERY_STEPS : TAILORING_STEPS;
+  const displayId = order?.trackingId || order?.orderId;
+
   const currentStepIndex = order
     ? Math.max(
         0,
-        STEPS.findIndex((s) => s.key === order.status)
+        steps.findIndex((s) => s.key === order.status)
       )
     : 0;
 
   return (
-    <div className="bg-[#FDFBF7] min-h-screen">
-      {/* Header */}
-      <section className="bg-gradient-to-br from-[#F9EFEA] via-[#FDFBF7] to-[#F4E6DC] py-16 md:py-24 border-b border-[#EEDFD6]">
-        <div className="max-w-7xl mx-auto px-4 text-center animate-fade-up">
-          <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-[#E6D4CA] text-[#6B1D3A] text-xs font-semibold uppercase tracking-widest mb-4 shadow-sm">
-            Live Status
-          </span>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#241B20] mb-4">
-            Track Your <span className="text-[#6B1D3A]">Order</span>
-          </h1>
-          <p className="text-[#5E4B56] max-w-xl mx-auto text-base sm:text-lg">
-            Enter the Order ID shared by our boutique to check your live
-            stitching progress and delivery details.
-          </p>
-        </div>
-      </section>
+    <div className="bg-ivory min-h-screen">
+      <PageHeader
+        badge="Live Status"
+        title="Track Your"
+        highlight="Order"
+        subtitle="Enter the Order ID shared by our boutique to check your live stitching progress and delivery details."
+      />
 
-      {/* Search & Result */}
       <section className="py-14 md:py-20">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
           <form
             onSubmit={handleTrack}
-            className="bg-white p-3 sm:p-4 rounded-2xl shadow-md border border-[#EEDFD6] flex flex-col sm:flex-row gap-3"
+            className="bg-white p-3 sm:p-4 rounded-2xl shadow-md border border-border-theme flex flex-col sm:flex-row gap-3"
           >
             <input
               type="text"
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
-              placeholder="Enter Order ID (e.g. ORD-2026-001)"
-              className="flex-1 px-4 py-3 rounded-xl border border-[#E6D4CA] bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none text-[#241B20] font-mono uppercase"
+              placeholder="Enter Order / Tracking ID (e.g. ORD-2026-001 or EMB-2026-001)"
+              className="input-theme flex-1 font-mono uppercase"
             />
             <button
               type="submit"
               disabled={loading}
-              className="px-7 py-3 bg-[#6B1D3A] text-white font-semibold rounded-xl hover:bg-[#53152C] transition-all inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              className="px-7 py-3 btn-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <FaSearch />
               {loading ? "Checking..." : "Track Order"}
@@ -111,26 +116,25 @@ const TrackOrder = () => {
           )}
 
           {order && (
-            <div className="mt-8 bg-white rounded-3xl shadow-md border border-[#EEDFD6] p-6 sm:p-8 space-y-8 animate-fade-up">
-              {/* Top Summary */}
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#F2E7E1] pb-5">
+            <div className="mt-8 bg-white rounded-3xl shadow-md border border-border-theme p-6 sm:p-8 space-y-8 animate-fade-up">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-theme pb-5">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#A67C2E]">
-                    Order ID
+                  <span className="text-xs font-semibold uppercase tracking-wider text-gold">
+                    {isEmbroidery ? "Tracking ID" : "Order ID"}
                   </span>
-                  <h2 className="font-mono text-2xl font-bold text-[#241B20]">
-                    {order.orderId}
+                  <h2 className="font-mono text-2xl font-bold text-ink">
+                    {displayId}
                   </h2>
-                  <p className="text-sm text-[#5E4B56] mt-1">
+                  <p className="text-sm text-muted mt-1">
                     Customer:{" "}
-                    <span className="font-semibold text-[#241B20]">
+                    <span className="font-semibold text-ink">
                       {order.customerName}
                     </span>
                   </p>
                 </div>
 
                 <div className="flex flex-col items-end gap-2">
-                  <span className="px-4 py-1.5 rounded-full text-sm font-semibold bg-[#F9EFEA] text-[#6B1D3A] border border-[#E6D4CA]">
+                  <span className="px-4 py-1.5 rounded-full text-sm font-semibold bg-blush text-primary border border-border-strong">
                     {order.status}
                   </span>
                   {order.isUrgent && (
@@ -141,13 +145,18 @@ const TrackOrder = () => {
                 </div>
               </div>
 
-              {/* Stepper */}
               <div>
-                <h3 className="text-sm font-semibold text-[#5E4B56] mb-5">
-                  Stitching Progress
+                <h3 className="text-sm font-semibold text-muted mb-5">
+                  {isEmbroidery
+                    ? "Embroidery & Aari Work Progress"
+                    : "Stitching Progress"}
                 </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {STEPS.map((step, idx) => {
+                <div
+                  className={`grid grid-cols-2 ${
+                    isEmbroidery ? "sm:grid-cols-6" : "sm:grid-cols-5"
+                  } gap-3`}
+                >
+                  {steps.map((step, idx) => {
                     const completed = idx <= currentStepIndex;
                     const active = idx === currentStepIndex;
                     return (
@@ -155,10 +164,10 @@ const TrackOrder = () => {
                         key={step.key}
                         className={`p-3 rounded-2xl border text-center transition-all ${
                           active
-                            ? "bg-[#F9EFEA] border-[#6B1D3A] text-[#6B1D3A] shadow-sm"
+                            ? "bg-blush border-primary text-primary shadow-sm"
                             : completed
                             ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                            : "bg-[#FDFBF7] border-[#EEDFD6] text-[#9A8791]"
+                            : "bg-ivory border-border-theme text-subtle"
                         }`}
                       >
                         <div className="text-xl flex justify-center mb-1.5">
@@ -173,20 +182,58 @@ const TrackOrder = () => {
                 </div>
               </div>
 
-              {/* Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#FDFBF7] p-5 rounded-2xl border border-[#EEDFD6] text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-ivory p-5 rounded-2xl border border-border-theme text-sm">
+                {isEmbroidery ? (
+                  <>
+                    <div>
+                      <span className="text-subtle block text-xs">
+                        Work Type & Design No.
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {order.workType || "Aari / Embroidery"} —{" "}
+                        <span className="font-mono">{order.designNumber}</span>
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-subtle block text-xs">
+                        Size (Width × Height)
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {order.width ?? "—"}&quot; × {order.height ?? "—"}&quot;
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-subtle block text-xs">
+                        Blouse & Saree Colors
+                      </span>
+                      <span className="font-semibold text-ink">
+                        Blouse: {order.blouseColor || "—"} · Saree:{" "}
+                        {order.sareeColor || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-subtle block text-xs">
+                        Thread Combination
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {order.threadCombination || "Standard Matching"}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <span className="text-subtle block text-xs">Outfit</span>
+                    <span className="font-semibold text-ink">
+                      {order.dressType}
+                      {order.workType ? ` — ${order.workType}` : ""}
+                    </span>
+                  </div>
+                )}
                 <div>
-                  <span className="text-[#7A6671] block text-xs">Outfit</span>
-                  <span className="font-semibold text-[#241B20]">
-                    {order.dressType}
-                    {order.workType ? ` — ${order.workType}` : ""}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#7A6671] block text-xs">
+                  <span className="text-subtle block text-xs">
                     Expected Delivery
                   </span>
-                  <span className="font-semibold text-[#241B20]">
+                  <span className="font-semibold text-ink">
                     {order.deliveryDate
                       ? new Date(order.deliveryDate).toLocaleDateString("en-IN", {
                           day: "numeric",
@@ -197,20 +244,22 @@ const TrackOrder = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#7A6671] block text-xs">Order Date</span>
-                  <span className="font-medium text-[#3B2C33]">
-                    {order.orderDate
-                      ? new Date(order.orderDate).toLocaleDateString("en-IN")
+                  <span className="text-subtle block text-xs">Order Date</span>
+                  <span className="font-medium text-body">
+                    {order.orderDate || order.createdAt
+                      ? new Date(
+                          order.orderDate || order.createdAt
+                        ).toLocaleDateString("en-IN")
                       : "—"}
                   </span>
                 </div>
-                <div>
-                  <span className="text-[#7A6671] block text-xs">
+                <div className={isEmbroidery ? "sm:col-span-2" : ""}>
+                  <span className="text-subtle block text-xs">
                     Payment Summary
                   </span>
-                  <span className="font-medium text-[#3B2C33]">
+                  <span className="font-medium text-body">
                     Total: ₹{order.price} · Paid: ₹{order.advance || 0} ·{" "}
-                    <span className="font-bold text-[#6B1D3A]">
+                    <span className="font-bold text-primary">
                       Balance: ₹
                       {order.balance ?? order.price - (order.advance || 0)}
                     </span>
@@ -222,7 +271,9 @@ const TrackOrder = () => {
                 <div className="text-center pt-2">
                   <a
                     href={`https://wa.me/${whatsappClean}?text=${encodeURIComponent(
-                      `Hello! I am checking on my order ${order.orderId} (${order.dressType}).`
+                      isEmbroidery
+                        ? `Hello! I am checking on my ${order.workType || "Embroidery"} order ${displayId} (Design ${order.designNumber}).`
+                        : `Hello! I am checking on my order ${displayId} (${order.dressType}).`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

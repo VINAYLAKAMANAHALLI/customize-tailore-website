@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../api/axios";
+import { adminApis } from "../../api/apiService";
 import { FaTrash, FaEye, FaEyeSlash, FaUpload, FaEdit, FaCheck, FaTimes } from "react-icons/fa";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -34,7 +34,7 @@ const AdminGallery = () => {
   const fetchImages = async () => {
     try {
       setLoading(true);
-      const res = await api.get("/api/gallery/admin/all");
+      const res = await adminApis.getAllGallery();
       setImages(res.data);
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -98,9 +98,7 @@ const AdminGallery = () => {
 
     try {
       setUploading(true);
-      await api.post("/api/gallery/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      await adminApis.uploadGalleryImage(formData);
       toast.success("Image uploaded to gallery!");
       setFile(null);
       setPreview("");
@@ -118,7 +116,7 @@ const AdminGallery = () => {
 
   const handleToggle = async (id) => {
     try {
-      const res = await api.patch(`/api/gallery/${id}/toggle`);
+      const res = await adminApis.toggleGalleryImage(id);
       toast.success(res.data.message);
       setImages((prev) =>
         prev.map((img) => (img._id === id ? res.data.gallery : img))
@@ -134,7 +132,7 @@ const AdminGallery = () => {
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this image permanently?")) return;
     try {
-      await api.delete(`/api/gallery/${id}`);
+      await adminApis.deleteGalleryImage(id);
       toast.success("Image deleted");
       setImages((prev) => prev.filter((img) => img._id !== id));
     } catch (error) {
@@ -157,7 +155,7 @@ const AdminGallery = () => {
     }
 
     try {
-      const res = await api.put(`/api/gallery/${id}`, {
+      const res = await adminApis.updateGalleryImage(id, {
         ...editData,
         caption: editData.caption.trim(),
       });

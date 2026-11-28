@@ -1,4 +1,6 @@
 import Order from "../models/Order.js";
+import EmbroideryOrder from "../models/EmbroideryOrder.js";
+import Customer from "../models/Customer.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import AppError from "../utils/AppError.js";
 import cache from "../utils/cache.js";
@@ -24,7 +26,37 @@ export const trackOrder = asyncHandler(async (req, res) => {
   }).populate("customer", "name");
 
   if (!order) {
-    throw new AppError("Order not found. Please check your Order ID.", 404);
+    const emb = await EmbroideryOrder.findOne({
+      trackingId: { $regex: new RegExp(`^${escaped}$`, "i") },
+    }).populate("customer", "name");
+
+    if (!emb) {
+      throw new AppError("Order not found. Please check your Order ID.", 404);
+    }
+
+    const embPayload = {
+      orderId: emb.trackingId,
+      orderType: "embroidery",
+      customerName: emb.customer?.name || "Valued Customer",
+      dressType: emb.workCategory,
+      workType: `Design #${emb.designNumber}`,
+      designNumber: emb.designNumber,
+      width: emb.width,
+      height: emb.height,
+      blouseColor: emb.blouseColor,
+      sareeColor: emb.sareeColor,
+      threadCombination: emb.threadCombination,
+      status: emb.status,
+      orderDate: emb.orderDate,
+      deliveryDate: emb.deliveryDate,
+      price: emb.price,
+      advance: emb.advance,
+      balance: emb.balance,
+      isUrgent: false,
+    };
+
+    cache.set(cacheKey, embPayload, 30);
+    return res.json(embPayload);
   }
 
   const payload = {
@@ -133,13 +165,66 @@ export const createOrder = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get all orders with optional status filter and optional ?page=&limit= pagination.
+ * Get all orders with optional status, search, dueSoon filters and ?page=&limit= pagination.
  */
 export const getAllOrders = asyncHandler(async (req, res) => {
-  const { status } = req.query;
+  const { status, dueSoon, workCategory } = req.query;
+  const search = req.query.search?.trim();
   const filter = {};
+  const andConditions = [];
+
   if (status) {
     filter.status = status;
+  }
+
+  const embConditions = [
+    { workType: /embroidery|aari|maggam/i },
+    { "embroideryDetails.designNumber": { $exists: true, $ne: "" } },
+    { "embroideryDetails.threadCombination": { $exists: true, $ne: "" } },
+  ];
+
+  if (workCategory === "embroidery") {
+    andConditions.push({ $or: embConditions });
+  } else if (workCategory === "normal") {
+    andConditions.push({ $nor: embConditions });
+  }
+
+  if (dueSoon === "true") {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfTomorrow = new Date(startOfToday);
+    endOfTomorrow.setDate(endOfTomorrow.getDate() + 1);
+    endOfTomorrow.setHours(23, 59, 59, 999);
+
+    filter.deliveryDate = { $gte: startOfToday, $lte: endOfTomorrow };
+    if (!filter.status) {
+      filter.status = { $ne: "Delivered" };
+    }
+  }
+
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaped, "i");
+    const matchingCustomers = await Customer.find({
+      $or: [{ name: regex }, { phone: regex }],
+    })
+      .select("_id")
+      .lean();
+    const customerIds = matchingCustomers.map((c) => c._id);
+
+    andConditions.push({
+      $or: [
+        { orderId: regex },
+        { dressType: regex },
+        { workType: regex },
+        { "embroideryDetails.designNumber": regex },
+        ...(customerIds.length > 0 ? [{ customer: { $in: customerIds } }] : []),
+      ],
+    });
+  }
+
+  if (andConditions.length > 0) {
+    filter.$and = andConditions;
   }
 
   if (req.query.page !== undefined) {
@@ -152,7 +237,8 @@ export const getAllOrders = asyncHandler(async (req, res) => {
         .populate("customer", "name phone customerId")
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limit),
+        .limit(limit)
+        .lean(),
       Order.countDocuments(filter),
     ]);
 
@@ -169,7 +255,8 @@ export const getAllOrders = asyncHandler(async (req, res) => {
 
   const orders = await Order.find(filter)
     .populate("customer", "name phone customerId")
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .lean();
 
   res.json(orders);
 });

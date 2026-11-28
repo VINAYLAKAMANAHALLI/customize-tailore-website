@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../api/axios";
+import { adminApis } from "../../api/apiService";
+import Pagination from "../common/Pagination";
+import SkeletonLoader from "../common/SkeletonLoader";
 import {
   cleanPhone,
   isValidPhone,
@@ -242,6 +244,15 @@ const AdminCustomers = () => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+  });
   const [showForm, setShowForm] = useState(false);
   const [showMeasurementsInForm, setShowMeasurementsInForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -262,23 +273,54 @@ const AdminCustomers = () => {
   const [modalErrors, setModalErrors] = useState({});
   const [savingMeasurements, setSavingMeasurements] = useState(false);
 
-  const fetchCustomers = async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get("/api/customers");
-      setCustomers(res.data);
+      const res = await adminApis.getAllCustomers({
+        page,
+        limit,
+        search: debouncedSearch || undefined,
+      });
+      const payload = res.data;
+
+      if (Array.isArray(payload)) {
+        setCustomers(payload);
+        setPagination({
+          total: payload.length,
+          page: 1,
+          limit: payload.length || limit,
+          totalPages: 1,
+        });
+      } else {
+        const list = Array.isArray(payload?.data) ? payload.data : [];
+        const meta = payload?.pagination || {};
+        setCustomers(list);
+        setPagination({
+          total: meta.total ?? list.length,
+          page: meta.page ?? page,
+          limit: meta.limit ?? limit,
+          totalPages: meta.totalPages ?? 1,
+        });
+      }
     } catch (error) {
       toast.error("Failed to load customers");
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, limit, debouncedSearch]);
 
   useEffect(() => {
     fetchCustomers();
-  }, []);
+  }, [fetchCustomers]);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setForm({
       name: "",
       phone: "",
@@ -290,64 +332,74 @@ const AdminCustomers = () => {
     setEditingId(null);
     setShowForm(false);
     setShowMeasurementsInForm(false);
-  };
+  }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const errors = {};
-    const trimmedName = form.name.trim();
-    const normalizedPhone = cleanPhone(form.phone);
+  const handleSubmit = useCallback(
+    async (e) => {
+      e.preventDefault();
+      const errors = {};
+      const trimmedName = form.name.trim();
+      const normalizedPhone = cleanPhone(form.phone);
 
-    if (trimmedName.length < 2) {
-      errors.name = "Name must be at least 2 characters";
-    }
-    if (!isValidPhone(form.phone)) {
-      errors.phone = "Enter a valid 10-digit mobile number";
-    }
-
-    const measurementCheck = validateMeasurements(
-      form.measurements,
-      MEASUREMENT_LABELS
-    );
-    if (!measurementCheck.valid) {
-      Object.assign(errors, measurementCheck.errors);
-      setShowMeasurementsInForm(true);
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      toast.error(
-        errors.name || errors.phone || measurementCheck.message || "Check form fields"
-      );
-      return;
-    }
-
-    setFormErrors({});
-    const payload = {
-      ...form,
-      name: trimmedName,
-      phone: normalizedPhone,
-    };
-
-    try {
-      if (editingId) {
-        const res = await api.put(`/api/customers/${editingId}`, payload);
-        toast.success("Customer updated");
-        setCustomers((prev) =>
-          prev.map((c) => (c._id === editingId ? res.data.customer : c))
-        );
-      } else {
-        const res = await api.post("/api/customers/add", payload);
-        toast.success("Customer added");
-        setCustomers((prev) => [res.data.customer, ...prev]);
+      if (trimmedName.length < 2) {
+        errors.name = "Name must be at least 2 characters";
       }
-      resetForm();
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Operation failed");
-    }
-  };
+      if (!isValidPhone(form.phone)) {
+        errors.phone = "Enter a valid 10-digit mobile number";
+      }
 
-  const handleEdit = (customer) => {
+      const measurementCheck = validateMeasurements(
+        form.measurements,
+        MEASUREMENT_LABELS
+      );
+      if (!measurementCheck.valid) {
+        Object.assign(errors, measurementCheck.errors);
+        setShowMeasurementsInForm(true);
+      }
+
+      if (Object.keys(errors).length > 0) {
+        setFormErrors(errors);
+        toast.error(
+          errors.name ||
+            errors.phone ||
+            measurementCheck.message ||
+            "Check form fields"
+        );
+        return;
+      }
+
+      setFormErrors({});
+      const payload = {
+        ...form,
+        name: trimmedName,
+        phone: normalizedPhone,
+      };
+
+      try {
+        if (editingId) {
+          const res = await adminApis.updateCustomer(editingId, payload);
+          toast.success("Customer updated");
+          setCustomers((prev) =>
+            prev.map((c) => (c._id === editingId ? res.data.customer : c))
+          );
+        } else {
+          await adminApis.addCustomer(payload);
+          toast.success("Customer added");
+          if (page !== 1) {
+            setPage(1);
+          } else {
+            fetchCustomers();
+          }
+        }
+        resetForm();
+      } catch (error) {
+        toast.error(error.response?.data?.message || "Operation failed");
+      }
+    },
+    [form, editingId, page, fetchCustomers, resetForm]
+  );
+
+  const handleEdit = useCallback((customer) => {
     setForm({
       name: customer.name || "",
       phone: customer.phone || "",
@@ -359,83 +411,86 @@ const AdminCustomers = () => {
     setEditingId(customer._id);
     setShowForm(true);
     setShowMeasurementsInForm(countFilledMeasurements(customer.measurements) > 0);
-  };
+  }, []);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this customer?")) return;
-    try {
-      await api.delete(`/api/customers/${id}`);
-      toast.success("Customer deleted");
-      setCustomers((prev) => prev.filter((c) => c._id !== id));
-    } catch (error) {
-      toast.error("Failed to delete customer");
-    }
-  };
+  const handleDelete = useCallback(
+    async (id) => {
+      if (!window.confirm("Delete this customer?")) return;
+      try {
+        await adminApis.deleteCustomer(id);
+        toast.success("Customer deleted");
+        if (customers.length === 1 && page > 1) {
+          setPage((p) => Math.max(1, p - 1));
+        } else {
+          fetchCustomers();
+        }
+      } catch (error) {
+        toast.error("Failed to delete customer");
+      }
+    },
+    [customers.length, page, fetchCustomers]
+  );
 
-  const openMeasurementsModal = (customer) => {
+  const openMeasurementsModal = useCallback((customer) => {
     setMeasurementModalCustomer(customer);
     setModalMeasurements(normalizeMeasurements(customer.measurements));
     setModalErrors({});
-  };
+  }, []);
 
-  const closeMeasurementsModal = () => {
+  const closeMeasurementsModal = useCallback(() => {
     setMeasurementModalCustomer(null);
     setModalMeasurements({ ...EMPTY_MEASUREMENTS });
     setModalErrors({});
-  };
+  }, []);
 
-  const handleSaveModalMeasurements = async (e) => {
-    e.preventDefault();
-    if (!measurementModalCustomer) return;
+  const handleSaveModalMeasurements = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (!measurementModalCustomer) return;
 
-    const measurementCheck = validateMeasurements(
-      modalMeasurements,
-      MEASUREMENT_LABELS
-    );
-    if (!measurementCheck.valid) {
-      setModalErrors(measurementCheck.errors);
-      toast.error(measurementCheck.message);
-      return;
-    }
-    setModalErrors({});
-
-    try {
-      setSavingMeasurements(true);
-      const res = await api.put(`/api/customers/${measurementModalCustomer._id}`, {
-        name: measurementModalCustomer.name,
-        phone: measurementModalCustomer.phone,
-        address: measurementModalCustomer.address || "",
-        gender: measurementModalCustomer.gender || "Female",
-        measurements: modalMeasurements,
-      });
-      toast.success("Measurements saved!");
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c._id === measurementModalCustomer._id ? res.data.customer : c
-        )
+      const measurementCheck = validateMeasurements(
+        modalMeasurements,
+        MEASUREMENT_LABELS
       );
-      closeMeasurementsModal();
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to save measurements");
-    } finally {
-      setSavingMeasurements(false);
-    }
-  };
+      if (!measurementCheck.valid) {
+        setModalErrors(measurementCheck.errors);
+        toast.error(measurementCheck.message);
+        return;
+      }
+      setModalErrors({});
 
-  const filtered = customers.filter(
-    (c) =>
-      c.name?.toLowerCase().includes(search.toLowerCase()) ||
-      c.phone?.includes(search) ||
-      c.customerId?.toLowerCase().includes(search.toLowerCase())
+      try {
+        setSavingMeasurements(true);
+        const res = await adminApis.updateCustomer(
+          measurementModalCustomer._id,
+          {
+            name: measurementModalCustomer.name,
+            phone: measurementModalCustomer.phone,
+            address: measurementModalCustomer.address || "",
+            gender: measurementModalCustomer.gender || "Female",
+            measurements: modalMeasurements,
+          }
+        );
+        toast.success("Measurements saved!");
+        setCustomers((prev) =>
+          prev.map((c) =>
+            c._id === measurementModalCustomer._id ? res.data.customer : c
+          )
+        );
+        closeMeasurementsModal();
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to save measurements"
+        );
+      } finally {
+        setSavingMeasurements(false);
+      }
+    },
+    [measurementModalCustomer, modalMeasurements, closeMeasurementsModal]
   );
 
-  const handleExportCsv = () => {
-    if (filtered.length === 0) {
-      toast.error("No customers to export");
-      return;
-    }
-
-    const headers = [
+  const csvHeaders = useMemo(
+    () => [
       { key: "customerId", label: "Customer ID" },
       { key: "name", label: "Name" },
       { key: "phone", label: "Phone" },
@@ -443,9 +498,17 @@ const AdminCustomers = () => {
       { key: "address", label: "Address" },
       ...MEASUREMENT_FIELDS.map(({ key, label }) => ({ key, label })),
       { key: "notes", label: "Measurement Notes" },
-    ];
+    ],
+    []
+  );
 
-    const rows = filtered.map((c) => {
+  const handleExportCsv = useCallback(() => {
+    if (customers.length === 0) {
+      toast.error("No customers to export");
+      return;
+    }
+
+    const rows = customers.map((c) => {
       const m = c.measurements || {};
       const row = {
         customerId: c.customerId || "",
@@ -464,10 +527,15 @@ const AdminCustomers = () => {
     exportToCsv(
       `customers-${new Date().toISOString().slice(0, 10)}.csv`,
       rows,
-      headers
+      csvHeaders
     );
     toast.success(`Exported ${rows.length} customer(s)`);
-  };
+  }, [customers, csvHeaders]);
+
+  const handleLimitChange = useCallback((newLimit) => {
+    setLimit(newLimit);
+    setPage(1);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -637,7 +705,10 @@ const AdminCustomers = () => {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
           placeholder="Search by name, phone, or ID..."
           className="w-full pl-10 pr-4 py-2.5 bg-white rounded-lg border border-gray-200 focus:ring-2 focus:ring-amber-400 outline-none"
         />
@@ -645,87 +716,101 @@ const AdminCustomers = () => {
 
       {/* Table */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : filtered.length === 0 ? (
+        <SkeletonLoader type="table" rows={6} />
+      ) : customers.length === 0 ? (
         <div className="bg-white p-12 rounded-xl text-center text-gray-500 border border-gray-100">
           No customers found.
         </div>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase">
-                <th className="py-3 px-4">ID</th>
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Phone</th>
-                <th className="py-3 px-4">Gender</th>
-                <th className="py-3 px-4">Address</th>
-                <th className="py-3 px-4">Measurements</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {filtered.map((c) => {
-                const filledCount = countFilledMeasurements(c.measurements);
-                return (
-                  <tr key={c._id} className="hover:bg-gray-50">
-                    <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
-                      {c.customerId}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900">
-                      {c.name}
-                    </td>
-                    <td className="py-3 px-4 text-gray-600">{c.phone}</td>
-                    <td className="py-3 px-4 text-gray-600">
-                      {c.gender || "Female"}
-                    </td>
-                    <td className="py-3 px-4 text-gray-500 max-w-xs truncate">
-                      {c.address || "—"}
-                    </td>
-                    <td className="py-3 px-4">
-                      <button
-                        type="button"
-                        onClick={() => openMeasurementsModal(c)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
-                          filledCount > 0
-                            ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                        }`}
-                        title="View or Edit Measurements"
-                      >
-                        <FaRulerCombined size={11} />
-                        Measurements
-                        {filledCount > 0 && (
-                          <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
-                            {filledCount}
-                          </span>
-                        )}
-                      </button>
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-3">
-                      <button
-                        onClick={() => handleEdit(c)}
-                        className="text-blue-600 hover:text-blue-800"
-                        title="Edit"
-                      >
-                        <FaEdit className="inline" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(c._id)}
-                        className="text-red-600 hover:text-red-800"
-                        title="Delete"
-                      >
-                        <FaTrash className="inline" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase">
+                  <th className="py-3 px-4">Sl. No.</th>
+                  <th className="py-3 px-4">ID</th>
+                  <th className="py-3 px-4">Name</th>
+                  <th className="py-3 px-4">Phone</th>
+                  <th className="py-3 px-4">Gender</th>
+                  <th className="py-3 px-4">Address</th>
+                  <th className="py-3 px-4">Measurements</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-sm">
+                {customers.map((c, index) => {
+                  const filledCount = countFilledMeasurements(c.measurements);
+                  const slNo = (page - 1) * limit + index + 1;
+                  return (
+                    <tr key={c._id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 text-gray-500 font-medium">
+                        {slNo}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
+                        {c.customerId}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-900">
+                        {c.name}
+                      </td>
+                      <td className="py-3 px-4 text-gray-600">{c.phone}</td>
+                      <td className="py-3 px-4 text-gray-600">
+                        {c.gender || "Female"}
+                      </td>
+                      <td className="py-3 px-4 text-gray-500 max-w-xs truncate">
+                        {c.address || "—"}
+                      </td>
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => openMeasurementsModal(c)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                            filledCount > 0
+                              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          }`}
+                          title="View or Edit Measurements"
+                        >
+                          <FaRulerCombined size={11} />
+                          Measurements
+                          {filledCount > 0 && (
+                            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                              {filledCount}
+                            </span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-right space-x-3">
+                        <button
+                          onClick={() => handleEdit(c)}
+                          className="text-blue-600 hover:text-blue-800"
+                          title="Edit"
+                        >
+                          <FaEdit className="inline" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c._id)}
+                          className="text-red-600 hover:text-red-800"
+                          title="Delete"
+                        >
+                          <FaTrash className="inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <Pagination
+            page={page}
+            limit={limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            onLimitChange={handleLimitChange}
+          />
+        </>
       )}
 
       {/* Measurements View/Edit Modal */}
