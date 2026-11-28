@@ -2,113 +2,192 @@ import React, { useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
-  FaPhone,
+  FaPhoneAlt,
   FaEnvelope,
   FaMapMarkerAlt,
   FaClock,
   FaWhatsapp,
-  FaExternalLinkAlt,
+  FaDirections,
 } from "react-icons/fa";
 import { useSettings } from "../context/SettingsContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const PHONE_REGEX = /^[6-9]\d{9}$/;
+
+const cleanPhone = (value = "") => {
+  const digits = String(value).replace(/\D/g, "");
+  return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+};
 
 const Contact = () => {
   const { settings } = useSettings();
   const [form, setForm] = useState({ name: "", phone: "", message: "" });
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
+  const whatsappClean = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
+
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    const name = form.name.trim();
+    const phone = cleanPhone(form.phone);
+    const message = form.message.trim();
+
+    if (name.length < 2) {
+      nextErrors.name = "Name must be at least 2 characters";
+    }
+    if (!PHONE_REGEX.test(phone)) {
+      nextErrors.phone = "Enter a valid 10-digit mobile number";
+    }
+    if (message.length < 5) {
+      nextErrors.message = "Message must be at least 5 characters";
+    } else if (message.length > 500) {
+      nextErrors.message = "Message cannot exceed 500 characters";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.name || !form.phone || !form.message) {
-      toast.error("Please fill all fields");
+    if (!validate()) {
+      toast.error("Please fix the highlighted fields");
       return;
     }
 
     try {
       setLoading(true);
-      await axios.post(`${API}/api/contact/submit`, form);
+      await axios.post(`${API}/api/contact/submit`, {
+        name: form.name.trim(),
+        phone: cleanPhone(form.phone),
+        message: form.message.trim(),
+      });
       toast.success("Message sent successfully! We'll get back to you soon.");
       setForm({ name: "", phone: "", message: "" });
+      setErrors({});
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Contact submit error:", error);
+      }
       toast.error(error.response?.data?.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
   };
 
-  const cleanPhone = (settings.phone || "").replace(/\s+/g, "");
-  const cleanWhatsapp = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
-  const mapsSearchUrl = settings.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address)}`
-    : "";
-
   const contactInfo = [
     {
-      icon: <FaMapMarkerAlt className="text-amber-400 text-xl" />,
-      title: "Visit Us",
-      text: settings.address || "Address not configured yet",
-      link: mapsSearchUrl || undefined,
+      icon: <FaMapMarkerAlt className="text-[#6B1D3A] text-lg" />,
+      title: "Boutique Address",
+      text: settings.address,
     },
+    ...(settings.phone
+      ? [
+          {
+            icon: <FaPhoneAlt className="text-[#6B1D3A] text-lg" />,
+            title: "Call Us",
+            text: settings.phone,
+            link: `tel:${settings.phone}`,
+          },
+        ]
+      : []),
+    ...(whatsappClean
+      ? [
+          {
+            icon: <FaWhatsapp className="text-emerald-600 text-xl" />,
+            title: "WhatsApp",
+            text: settings.whatsapp || settings.phone,
+            link: `https://wa.me/${whatsappClean}`,
+            external: true,
+          },
+        ]
+      : []),
+    ...(settings.email
+      ? [
+          {
+            icon: <FaEnvelope className="text-[#6B1D3A] text-lg" />,
+            title: "Email Us",
+            text: settings.email,
+            link: `mailto:${settings.email}`,
+          },
+        ]
+      : []),
     {
-      icon: <FaPhone className="text-amber-400 text-xl" />,
-      title: "Call Us",
-      text: settings.phone || "Not configured",
-      link: cleanPhone ? `tel:${cleanPhone}` : undefined,
-      isExternal: false,
-    },
-    {
-      icon: <FaWhatsapp className="text-amber-400 text-xl" />,
-      title: "WhatsApp",
-      text: settings.whatsapp || settings.phone || "Not configured",
-      link: cleanWhatsapp ? `https://wa.me/${cleanWhatsapp}` : undefined,
-      isExternal: true,
-    },
-    {
-      icon: <FaEnvelope className="text-amber-400 text-xl" />,
-      title: "Email Us",
-      text: settings.email || "Not configured",
-      link: settings.email ? `mailto:${settings.email}` : undefined,
-      isExternal: false,
-    },
-    {
-      icon: <FaClock className="text-amber-400 text-xl" />,
+      icon: <FaClock className="text-[#6B1D3A] text-lg" />,
       title: "Working Hours",
-      text: settings.workingHours || "Mon - Sat: 10:00 AM - 8:00 PM",
+      text: settings.workingHours,
     },
   ];
 
+  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    settings.address || "Omkar Ladies Tailors"
+  )}`;
+
   return (
-    <div>
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-slate-900 to-indigo-900 py-20">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4">
-            Contact <span className="text-amber-400">Us</span>
+    <div className="bg-[#FDFBF7] min-h-screen">
+      {/* Header */}
+      <section className="bg-gradient-to-br from-[#F9EFEA] via-[#FDFBF7] to-[#F4E6DC] py-16 md:py-24 border-b border-[#EEDFD6]">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 text-center animate-fade-up">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-[#E6D4CA] text-[#6B1D3A] text-xs font-semibold uppercase tracking-widest mb-4 shadow-sm">
+            Visit Our Boutique
+          </span>
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#241B20] mb-4">
+            Contact <span className="text-[#6B1D3A]">Us</span>
           </h1>
-          <p className="text-gray-300 max-w-2xl mx-auto text-lg">
-            Have a question or want to place an order? We'd love to hear from you!
+          <p className="text-[#5E4B56] max-w-2xl mx-auto text-base sm:text-lg mb-7">
+            Book a ladies stitching measurement, discuss bridal blouse designs,
+            or call our boutique directly.
           </p>
+
+          <div className="flex flex-wrap justify-center gap-3">
+            {settings.phone && (
+              <a
+                href={`tel:${settings.phone}`}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#6B1D3A] text-white font-semibold rounded-full hover:bg-[#53152C] transition-all shadow-md"
+              >
+                <FaPhoneAlt size={13} /> Call Now
+              </a>
+            )}
+            {whatsappClean && (
+              <a
+                href={`https://wa.me/${whatsappClean}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white font-semibold rounded-full hover:bg-emerald-700 transition-all shadow-md"
+              >
+                <FaWhatsapp size={16} /> Chat on WhatsApp
+              </a>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Contact Section */}
-      <section className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+      {/* Form & Details */}
+      <section className="py-16 md:py-20">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
             {/* Contact Form */}
-            <div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-6">
-                Send us a Message
+            <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-[#EEDFD6]">
+              <h2 className="font-display text-3xl font-bold text-[#241B20] mb-2">
+                Send an Inquiry
               </h2>
+              <p className="text-sm text-[#5E4B56] mb-6">
+                Tell us about your outfit, occasion, or measurement visit.
+              </p>
+
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
                     Your Name
                   </label>
                   <input
@@ -117,11 +196,17 @@ const Contact = () => {
                     value={form.name}
                     onChange={handleChange}
                     placeholder="Enter your name"
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all"
+                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none transition-all ${
+                      errors.name ? "border-red-500" : "border-[#E6D4CA]"
+                    }`}
                   />
+                  {errors.name && (
+                    <p className="text-xs text-red-600 mt-1">{errors.name}</p>
+                  )}
                 </div>
+
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
                     Phone Number
                   </label>
                   <input
@@ -129,12 +214,18 @@ const Contact = () => {
                     name="phone"
                     value={form.phone}
                     onChange={handleChange}
-                    placeholder="Enter your phone number"
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all"
+                    placeholder="10-digit mobile number"
+                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none transition-all ${
+                      errors.phone ? "border-red-500" : "border-[#E6D4CA]"
+                    }`}
                   />
+                  {errors.phone && (
+                    <p className="text-xs text-red-600 mt-1">{errors.phone}</p>
+                  )}
                 </div>
+
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#3B2C33] mb-1">
                     Message
                   </label>
                   <textarea
@@ -142,112 +233,90 @@ const Contact = () => {
                     value={form.message}
                     onChange={handleChange}
                     rows="5"
-                    placeholder="Tell us what you need..."
+                    placeholder="Tell us what you'd like stitched (e.g. Bridal Blouse, Kurti, Salwar Suit)..."
                     maxLength={500}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all resize-none"
+                    className={`w-full px-4 py-3 rounded-xl border bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none transition-all resize-none ${
+                      errors.message ? "border-red-500" : "border-[#E6D4CA]"
+                    }`}
                   />
-                  <p className="text-xs text-gray-400 mt-1 text-right">
-                    {form.message.length}/500
-                  </p>
+                  <div className="flex justify-between items-center mt-1">
+                    {errors.message ? (
+                      <p className="text-xs text-red-600">{errors.message}</p>
+                    ) : (
+                      <span />
+                    )}
+                    <p className="text-xs text-[#7A6671]">
+                      {form.message.length}/500
+                    </p>
+                  </div>
                 </div>
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-3.5 bg-[#6B1D3A] text-white font-semibold rounded-xl hover:bg-[#53152C] transition-all disabled:opacity-50 shadow-md"
                 >
                   {loading ? "Sending..." : "Send Message"}
                 </button>
               </form>
             </div>
 
-            {/* Contact Info */}
-            <div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-6">
-                Get in Touch
-              </h2>
-              <div className="space-y-5">
+            {/* Contact Info + Map */}
+            <div className="space-y-6">
+              <div className="space-y-3.5">
                 {contactInfo.map((info, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-4 p-4 rounded-lg bg-gray-50"
+                    className="flex items-start gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-[#EEDFD6] shadow-sm"
                   >
-                    <div className="mt-1">{info.icon}</div>
+                    <div className="w-10 h-10 rounded-full bg-[#F9EFEA] flex items-center justify-center shrink-0">
+                      {info.icon}
+                    </div>
                     <div>
-                      <h3 className="font-semibold text-slate-900 text-sm">
+                      <h3 className="font-semibold text-[#241B20] text-sm">
                         {info.title}
                       </h3>
                       {info.link ? (
                         <a
                           href={info.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-gray-600 text-sm hover:text-amber-500 transition-colors"
+                          target={info.external ? "_blank" : undefined}
+                          rel={info.external ? "noopener noreferrer" : undefined}
+                          className="text-[#5E4B56] text-sm hover:text-[#6B1D3A] transition-colors font-medium"
                         >
                           {info.text}
                         </a>
                       ) : (
-                        <p className="text-gray-600 text-sm">{info.text}</p>
+                        <p className="text-[#5E4B56] text-sm">{info.text}</p>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Quick Call & WhatsApp Buttons */}
-              {(cleanPhone || cleanWhatsapp) && (
-                <div className="flex flex-wrap gap-3 mt-6">
-                  {cleanPhone && (
-                    <a
-                      href={`tel:${cleanPhone}`}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors"
-                    >
-                      <FaPhone /> Call Now
-                    </a>
-                  )}
-                  {cleanWhatsapp && (
-                    <a
-                      href={`https://wa.me/${cleanWhatsapp}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-500 transition-colors"
-                    >
-                      <FaWhatsapp size={16} /> Chat on WhatsApp
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {/* Map Embed or Placeholder */}
-              <div className="mt-8 rounded-xl overflow-hidden border border-gray-200">
+              <div className="rounded-3xl overflow-hidden border border-[#EEDFD6] bg-white shadow-sm">
                 {settings.mapEmbedUrl ? (
                   <iframe
                     src={settings.mapEmbedUrl}
-                    title={`${settings.shopName || "Omkar Ladies Tailors"} Location`}
-                    className="w-full h-64 border-0"
+                    title="Shop Location"
+                    className="w-full h-72 border-0"
                     loading="lazy"
-                    allowFullScreen
                     referrerPolicy="no-referrer-when-downgrade"
                   />
                 ) : (
-                  <div className="bg-gray-100 h-56 flex items-center justify-center p-6">
-                    <div className="text-center text-gray-500">
-                      <FaMapMarkerAlt className="text-4xl text-amber-500 mx-auto mb-2" />
-                      <p className="text-sm font-medium text-slate-700 mb-1">
-                        Google Map Embed Not Configured
+                  <div className="bg-[#F9EFEA] h-64 flex items-center justify-center p-6 text-center">
+                    <div>
+                      <FaMapMarkerAlt className="text-4xl text-[#6B1D3A] mx-auto mb-3" />
+                      <p className="text-sm text-[#3B2C33] font-medium mb-3">
+                        {settings.address}
                       </p>
-                      <p className="text-xs text-gray-500 mb-3">
-                        Admins can add a Google Maps embed URL in Shop Settings.
-                      </p>
-                      {mapsSearchUrl && (
-                        <a
-                          href={mapsSearchUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 hover:text-amber-700"
-                        >
-                          Open in Google Maps <FaExternalLinkAlt size={10} />
-                        </a>
-                      )}
+                      <a
+                        href={mapsSearchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#6B1D3A] text-white rounded-full text-xs font-semibold hover:bg-[#53152C] transition-all"
+                      >
+                        <FaDirections /> Open in Google Maps
+                      </a>
                     </div>
                   </div>
                 )}

@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
+import errorHandler from "./middleware/errorHandler.js";
 
 dotenv.config();
 
@@ -41,15 +42,7 @@ app.use("/api/contact", contactRoutes);     // Contact inquiries
 app.use("/api/settings", settingsRoutes);   // Public read / Admin update shop settings
 
 // ========== ERROR HANDLER ==========
-app.use((err, req, res, next) => {
-  if (err.name === "MulterError") {
-    return res.status(400).json({ message: err.message });
-  }
-  console.error(err.stack);
-  res.status(err.status || 500).json({
-    message: err.message || "Something went wrong!",
-  });
-});
+app.use(errorHandler);
 
 // ========== DB CONNECTION & START SERVER ==========
 const PORT = process.env.PORT || 5000;

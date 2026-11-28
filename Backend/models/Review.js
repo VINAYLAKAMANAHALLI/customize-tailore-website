@@ -31,4 +31,6 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+reviewSchema.index({ isApproved: 1 });
+
 export default mongoose.model("Review", reviewSchema);

@@ -3,6 +3,11 @@ import toast from "react-hot-toast";
 import api from "../../api/axios";
 import { FaTrash, FaEye, FaEyeSlash, FaUpload, FaEdit, FaCheck, FaTimes } from "react-icons/fa";
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+const MAX_TITLE_LENGTH = 100;
+const MAX_SUBTITLE_LENGTH = 200;
+
 const AdminBanners = () => {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,6 +27,9 @@ const AdminBanners = () => {
       const res = await api.get("/api/banners/admin/all");
       setBanners(res.data);
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to load banners:", error);
+      }
       toast.error("Failed to load banners");
     } finally {
       setLoading(false);
@@ -32,11 +40,23 @@ const AdminBanners = () => {
     fetchBanners();
   }, []);
 
+  const validateImageFile = (selected) => {
+    if (!ALLOWED_IMAGE_TYPES.includes(selected.type)) {
+      return "Only JPG, PNG, and WebP images are allowed";
+    }
+    if (selected.size > MAX_IMAGE_SIZE) {
+      return "Banner image must be under 2MB";
+    }
+    return null;
+  };
+
   const handleFileChange = (e) => {
     const selected = e.target.files[0];
     if (!selected) return;
-    if (selected.size > 2 * 1024 * 1024) {
-      toast.error("Banner image must be under 2MB");
+    const fileError = validateImageFile(selected);
+    if (fileError) {
+      toast.error(fileError);
+      e.target.value = "";
       return;
     }
     setFile(selected);
@@ -50,10 +70,26 @@ const AdminBanners = () => {
       return;
     }
 
+    const fileError = validateImageFile(file);
+    if (fileError) {
+      toast.error(fileError);
+      return;
+    }
+
+    if (title.trim().length > MAX_TITLE_LENGTH) {
+      toast.error(`Title must be ${MAX_TITLE_LENGTH} characters or fewer`);
+      return;
+    }
+
+    if (subtitle.trim().length > MAX_SUBTITLE_LENGTH) {
+      toast.error(`Subtitle must be ${MAX_SUBTITLE_LENGTH} characters or fewer`);
+      return;
+    }
+
     const formData = new FormData();
     formData.append("image", file);
-    formData.append("title", title);
-    formData.append("subtitle", subtitle);
+    formData.append("title", title.trim());
+    formData.append("subtitle", subtitle.trim());
 
     try {
       setUploading(true);
@@ -67,6 +103,9 @@ const AdminBanners = () => {
       setSubtitle("");
       fetchBanners();
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Banner upload failed:", error);
+      }
       toast.error(error.response?.data?.message || error.response?.data?.error || "Upload failed");
     } finally {
       setUploading(false);
@@ -81,6 +120,9 @@ const AdminBanners = () => {
         prev.map((b) => (b._id === id ? res.data.banner : b))
       );
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to toggle banner:", error);
+      }
       toast.error("Failed to toggle banner");
     }
   };
@@ -92,6 +134,9 @@ const AdminBanners = () => {
       toast.success("Banner deleted");
       setBanners((prev) => prev.filter((b) => b._id !== id));
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to delete banner:", error);
+      }
       toast.error("Failed to delete banner");
     }
   };
@@ -106,9 +151,21 @@ const AdminBanners = () => {
   };
 
   const saveEdit = async (id) => {
+    if (editData.title.trim().length > MAX_TITLE_LENGTH) {
+      toast.error(`Title must be ${MAX_TITLE_LENGTH} characters or fewer`);
+      return;
+    }
+
+    if (editData.subtitle.trim().length > MAX_SUBTITLE_LENGTH) {
+      toast.error(`Subtitle must be ${MAX_SUBTITLE_LENGTH} characters or fewer`);
+      return;
+    }
+
     try {
       const res = await api.put(`/api/banners/${id}`, {
         ...editData,
+        title: editData.title.trim(),
+        subtitle: editData.subtitle.trim(),
         order: Number(editData.order),
       });
       toast.success("Banner updated");
@@ -117,6 +174,9 @@ const AdminBanners = () => {
       );
       setEditingId(null);
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to update banner:", error);
+      }
       toast.error("Failed to update banner");
     }
   };
@@ -171,6 +231,7 @@ const AdminBanners = () => {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Festive Bridal Collection"
+              maxLength={MAX_TITLE_LENGTH}
               className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
           </div>
@@ -184,6 +245,7 @@ const AdminBanners = () => {
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="e.g. Custom stitched for your big day"
+              maxLength={MAX_SUBTITLE_LENGTH}
               className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
           </div>
@@ -233,6 +295,7 @@ const AdminBanners = () => {
                         setEditData({ ...editData, title: e.target.value })
                       }
                       placeholder="Title"
+                      maxLength={MAX_TITLE_LENGTH}
                       className="px-3 py-2 border rounded-lg text-sm"
                     />
                     <input
@@ -242,6 +305,7 @@ const AdminBanners = () => {
                         setEditData({ ...editData, subtitle: e.target.value })
                       }
                       placeholder="Subtitle"
+                      maxLength={MAX_SUBTITLE_LENGTH}
                       className="px-3 py-2 border rounded-lg text-sm"
                     />
                     <input

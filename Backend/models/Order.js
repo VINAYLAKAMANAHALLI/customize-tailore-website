@@ -73,8 +73,26 @@ const orderSchema = new mongoose.Schema(
     notes: {
       type: String,
     },
+
+    measurementsSnapshot: {
+      blouseLength: { type: String, default: "" },
+      chest: { type: String, default: "" },
+      waist: { type: String, default: "" },
+      shoulder: { type: String, default: "" },
+      sleeveLength: { type: String, default: "" },
+      armhole: { type: String, default: "" },
+      frontNeck: { type: String, default: "" },
+      backNeck: { type: String, default: "" },
+      kurtiLength: { type: String, default: "" },
+      hip: { type: String, default: "" },
+      salwarLength: { type: String, default: "" },
+      notes: { type: String, default: "" },
+    },
   },
   { timestamps: true }
 );
+
+orderSchema.index({ status: 1 });
+orderSchema.index({ deliveryDate: 1 });
 
 export default mongoose.model("Order", orderSchema);

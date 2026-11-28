@@ -44,4 +44,6 @@ const customerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+customerSchema.index({ phone: 1 });
+
 export default mongoose.model("Customer", customerSchema);

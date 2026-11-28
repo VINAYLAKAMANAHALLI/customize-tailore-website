@@ -6,25 +6,43 @@ import {
   GiSewingMachine,
   GiRolledCloth,
   GiDress,
+  GiScissors,
 } from "react-icons/gi";
-import { FaStar, FaArrowRight, FaQuoteLeft } from "react-icons/fa";
+import {
+  FaStar,
+  FaArrowRight,
+  FaQuoteLeft,
+  FaRulerCombined,
+  FaCheckCircle,
+  FaSearch,
+} from "react-icons/fa";
+import tailoringArtImg from "../assets/tailoring-art.jpg";
+import { useSettings } from "../context/SettingsContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const Home = () => {
+  const { settings } = useSettings();
   const [banners, setBanners] = useState([]);
   const [galleryImages, setGalleryImages] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [currentBanner, setCurrentBanner] = useState(0);
 
   useEffect(() => {
-    // Fetch public data
-    axios.get(`${API}/api/banners`).then((res) => setBanners(res.data)).catch(() => {});
-    axios.get(`${API}/api/gallery`).then((res) => setGalleryImages(res.data.slice(0, 6))).catch(() => {});
-    axios.get(`${API}/api/reviews`).then((res) => setReviews(res.data.slice(0, 3))).catch(() => {});
+    axios
+      .get(`${API}/api/banners`)
+      .then((res) => setBanners(res.data))
+      .catch(() => {});
+    axios
+      .get(`${API}/api/gallery`)
+      .then((res) => setGalleryImages(res.data.slice(0, 6)))
+      .catch(() => {});
+    axios
+      .get(`${API}/api/reviews`)
+      .then((res) => setReviews(res.data.slice(0, 3)))
+      .catch(() => {});
   }, []);
 
-  // Auto-rotate banners
   useEffect(() => {
     if (banners.length <= 1) return;
     const interval = setInterval(() => {
@@ -35,122 +53,258 @@ const Home = () => {
 
   const services = [
     {
-      icon: <GiSewingMachine className="text-4xl text-amber-400" />,
+      icon: <GiSewingMachine className="text-4xl text-[#6B1D3A]" />,
       title: "Custom Blouses",
-      desc: "Designer, padded, princess-cut, and everyday blouses stitched with flawless fitting, lining, and piping.",
+      desc: "Padded, princess-cut, boat-neck, and designer sarees blouses tailored to your exact silhouette.",
     },
     {
-      icon: <GiDress className="text-4xl text-amber-400" />,
-      title: "Bridal & Designer Wear",
-      desc: "Exquisite bridal blouses, lehengas, gowns, and festive wear crafted with intricate finishing.",
+      icon: <GiDress className="text-4xl text-[#6B1D3A]" />,
+      title: "Bridal & Aari Couture",
+      desc: "Intricate maggam, zari, and wedding blouse & lehenga stitching crafted for your big day.",
     },
     {
-      icon: <GiSewingNeedle className="text-4xl text-amber-400" />,
+      icon: <GiSewingNeedle className="text-4xl text-[#6B1D3A]" />,
       title: "Kurtis & Salwar Suits",
-      desc: "Custom-tailored kurtis, Anarkalis, Patiala suits, and palazzo sets designed to your exact measurements.",
+      desc: "Everyday ethnic wear, Anarkalis, churidars, and festive suits stitched for all-day comfort.",
     },
     {
-      icon: <GiRolledCloth className="text-4xl text-amber-400" />,
-      title: "Saree Fall, Pico & Alterations",
-      desc: "Neat saree fall & pico finishing along with precision alterations to give your outfits the perfect fit.",
+      icon: <GiRolledCloth className="text-4xl text-[#6B1D3A]" />,
+      title: "Saree Fall & Alterations",
+      desc: "Neat saree fall & pico finishing, lining additions, and quick precision alterations.",
     },
   ];
 
+  const artSteps = [
+    {
+      step: "01",
+      icon: <FaRulerCombined className="text-2xl text-[#C59B27]" />,
+      title: "20+ Point Measurement",
+      desc: "Every shoulder slope, armhole curve, and neckline depth is noted personally for zero-pinch comfort.",
+    },
+    {
+      step: "02",
+      icon: <GiScissors className="text-2xl text-[#C59B27]" />,
+      title: "Master Pattern Cutting",
+      desc: "Hand-drafted paper patterns tailored to your posture so your blouse or kurti drapes naturally.",
+    },
+    {
+      step: "03",
+      icon: <GiSewingNeedle className="text-2xl text-[#C59B27]" />,
+      title: "Fine Zari & Seam Work",
+      desc: "Reinforced seams, clean piping, invisible zips, and delicate hand-finishing on every garment.",
+    },
+    {
+      step: "04",
+      icon: <FaCheckCircle className="text-2xl text-[#C59B27]" />,
+      title: "Trial & Steam Finish",
+      desc: "Checked on dress forms, steam-pressed, and packed ready to wear—on time, every time.",
+    },
+  ];
+
+  const activeHeroImage =
+    banners.length > 0 ? banners[currentBanner]?.imageUrl : tailoringArtImg;
+
   return (
-    <div>
-      {/* ========== HERO SECTION ========== */}
-      <section className="relative bg-slate-900 min-h-[70vh] flex items-center overflow-hidden">
-        {/* Banner Image Background */}
-        {banners.length > 0 ? (
-          <div className="absolute inset-0">
-            <img
-              src={banners[currentBanner]?.imageUrl}
-              alt="Banner"
-              className="w-full h-full object-cover opacity-30 transition-all duration-1000"
-            />
-          </div>
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900" />
-        )}
+    <div className="bg-[#FDFBF7]">
+      {/* ========== HERO SECTION (LIGHT & RICH WITH 3D ATELIER SHOWCASE) ========== */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#FDFBF7] via-[#F9EFEA] to-[#F3E4DB] border-b border-[#EEDFD6]">
+        {/* Soft decorative ambient blobs */}
+        <div className="absolute -top-24 -left-24 w-72 h-72 bg-[#C59B27]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 right-0 w-96 h-96 bg-[#6B1D3A]/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
-          <span className="inline-block px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-semibold uppercase tracking-wider mb-5">
-            Exclusive Ladies Tailoring Boutique
-          </span>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
-            {banners[currentBanner]?.title || (
-              <>
-                Crafting <span className="text-amber-400">Perfect Fits</span>
-                <br />
-                For Every Woman
-              </>
-            )}
-          </h1>
-          <p className="text-gray-300 text-lg sm:text-xl max-w-2xl mx-auto mb-8">
-            {banners[currentBanner]?.subtitle ||
-              "100% dedicated to ladies custom stitching — from designer blouses and bridal lehengas to kurtis, salwar suits, and saree finishing."}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/gallery"
-              className="px-8 py-3 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all duration-300 shadow-lg shadow-amber-500/25"
-            >
-              View Our Work
-            </Link>
-            <Link
-              to="/track-order"
-              className="px-8 py-3 bg-white/10 border-2 border-amber-400 text-amber-300 font-semibold rounded-lg hover:bg-amber-400 hover:text-slate-900 transition-all duration-300"
-            >
-              Track Your Order
-            </Link>
-            <Link
-              to="/contact"
-              className="px-8 py-3 border-2 border-white text-white font-semibold rounded-lg hover:bg-white hover:text-slate-900 transition-all duration-300"
-            >
-              Contact Us
-            </Link>
-          </div>
+        <div className="relative max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 lg:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-6 text-center lg:text-left animate-fade-up">
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E6D4CA] text-[#6B1D3A] text-xs font-semibold uppercase tracking-[0.18em] mb-5 shadow-sm">
+                <GiSewingNeedle className="text-[#C59B27]" />
+                Exclusive Ladies Stitching Atelier
+              </span>
 
-          {/* Banner dots */}
-          {banners.length > 1 && (
-            <div className="flex justify-center gap-2 mt-8">
-              {banners.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrentBanner(i)}
-                  className={`w-3 h-3 rounded-full transition-all ${
-                    i === currentBanner ? "bg-amber-400 w-6" : "bg-gray-500"
-                  }`}
-                />
-              ))}
+              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl 2xl:text-7xl font-bold text-[#241B20] mb-5 leading-[1.08]">
+                {banners[currentBanner]?.title || (
+                  <>
+                    The Art of{" "}
+                    <span className="text-[#6B1D3A] italic">Perfect Fit</span>
+                    <br />
+                    for Every Woman
+                  </>
+                )}
+              </h1>
+
+              <p className="text-[#5E4B56] text-base sm:text-lg 2xl:text-xl max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
+                {banners[currentBanner]?.subtitle ||
+                  settings.tagline ||
+                  "From hand-embroidered bridal blouses to everyday kurtis and salwar suits — crafted with heritage precision and modern comfort."}
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-3.5 justify-center lg:justify-start">
+                <Link
+                  to="/gallery"
+                  className="px-7 py-3.5 bg-[#6B1D3A] text-white font-semibold rounded-full hover:bg-[#53152C] transition-all duration-300 shadow-lg shadow-[#6B1D3A]/20 text-sm sm:text-base"
+                >
+                  Explore Designs
+                </Link>
+                <Link
+                  to="/track-order"
+                  className="px-7 py-3.5 bg-white border border-[#D9C3B8] text-[#241B20] font-semibold rounded-full hover:border-[#6B1D3A] hover:text-[#6B1D3A] transition-all duration-300 inline-flex items-center justify-center gap-2 text-sm sm:text-base shadow-sm"
+                >
+                  <FaSearch size={13} /> Track Order
+                </Link>
+                <Link
+                  to="/contact"
+                  className="px-7 py-3.5 bg-[#F4E6DC] text-[#6B1D3A] font-semibold rounded-full hover:bg-[#EAD4C6] transition-all duration-300 text-sm sm:text-base"
+                >
+                  Visit Boutique
+                </Link>
+              </div>
+
+              {/* Banner switcher dots */}
+              {banners.length > 1 && (
+                <div className="flex justify-center lg:justify-start gap-2 mt-8">
+                  {banners.map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setCurrentBanner(i)}
+                      aria-label={`Banner ${i + 1}`}
+                      className={`h-2.5 rounded-full transition-all ${
+                        i === currentBanner
+                          ? "bg-[#6B1D3A] w-8"
+                          : "bg-[#D9C3B8] w-2.5"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+
+            {/* Right 3D Tilted Atelier Showcase */}
+            <div className="lg:col-span-6 perspective-1000">
+              <div className="relative max-w-lg mx-auto">
+                <div className="hero-tilt-3d relative rounded-3xl overflow-hidden shadow-2xl shadow-[#6B1D3A]/15 border-4 border-white bg-white">
+                  <img
+                    src={activeHeroImage}
+                    alt="The Art of Ladies Tailoring at Omkar Tailors"
+                    className="w-full h-72 sm:h-96 lg:h-[430px] 2xl:h-[480px] object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#241B20]/50 via-transparent to-transparent" />
+                  <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
+                    <div>
+                      <span className="text-[11px] uppercase tracking-widest text-[#F4D58D] font-semibold">
+                        Handcrafted Atelier
+                      </span>
+                      <p className="font-display text-2xl font-bold">
+                        Bridal & Custom Blouses
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Floating 3D Badges */}
+                <div className="hidden sm:flex items-center gap-2.5 absolute -top-4 -left-4 bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl shadow-lg border border-[#EEDFD6] animate-float-slow">
+                  <div className="w-9 h-9 rounded-full bg-[#F9EFEA] flex items-center justify-center text-[#6B1D3A]">
+                    <GiScissors size={18} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#241B20]">
+                      100% Ladies Only
+                    </p>
+                    <p className="text-[11px] text-[#7A6671]">
+                      Bespoke Measurements
+                    </p>
+                  </div>
+                </div>
+
+                <div className="hidden sm:flex items-center gap-2.5 absolute -bottom-4 -right-4 bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl shadow-lg border border-[#EEDFD6] animate-float-reverse">
+                  <div className="w-9 h-9 rounded-full bg-amber-50 flex items-center justify-center text-[#C59B27]">
+                    <FaStar size={16} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#241B20]">
+                      500+ Happy Clients
+                    </p>
+                    <p className="text-[11px] text-[#7A6671]">
+                      On-Time Delivery
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========== ART OF LADIES TAILORING (3D PROCESS CARDS) ========== */}
+      <section className="py-16 md:py-24 bg-white">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A67C2E]">
+              Craftsmanship
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#241B20] mt-2 mb-3">
+              The Art of <span className="text-[#6B1D3A]">Ladies Tailoring</span>
+            </h2>
+            <p className="text-[#5E4B56] text-sm sm:text-base">
+              Four thoughtful stages that turn raw silk and cotton into a fit
+              that feels effortless.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {artSteps.map((item) => (
+              <div
+                key={item.step}
+                className="card-3d bg-[#FDFBF7] rounded-2xl p-6 border border-[#EEDFD6] relative overflow-hidden"
+              >
+                <span className="font-display text-5xl font-bold text-[#6B1D3A]/10 absolute top-3 right-4">
+                  {item.step}
+                </span>
+                <div className="w-12 h-12 rounded-xl bg-white border border-[#EEDFD6] flex items-center justify-center mb-5 shadow-sm">
+                  {item.icon}
+                </div>
+                <h3 className="font-display text-2xl font-bold text-[#241B20] mb-2">
+                  {item.title}
+                </h3>
+                <p className="text-[#5E4B56] text-sm leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* ========== SERVICES SECTION ========== */}
-      <section className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="py-16 md:py-24 bg-[#F9EFEA]/60 border-y border-[#EEDFD6]">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
-              Our <span className="text-amber-500">Services</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A67C2E]">
+              What We Stitch
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#241B20] mt-2 mb-3">
+              Our Ladies <span className="text-[#6B1D3A]">Specialties</span>
             </h2>
-            <p className="text-gray-500 max-w-xl mx-auto">
-              Specialized ladies tailoring services crafted for comfort, elegance, and a bespoke fit.
+            <p className="text-[#5E4B56] max-w-xl mx-auto text-sm sm:text-base">
+              Tailored exclusively for women — from everyday cotton kurtis to
+              intricate bridal couture.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
             {services.map((service, i) => (
               <div
                 key={i}
-                className="bg-gray-50 rounded-xl p-6 text-center hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border border-gray-100"
+                className="card-3d bg-white rounded-2xl p-7 text-center border border-[#EEDFD6] shadow-sm"
               >
-                <div className="mb-4 flex justify-center">{service.icon}</div>
-                <h3 className="text-lg font-semibold text-slate-900 mb-2">
+                <div className="w-16 h-16 rounded-2xl bg-[#F9EFEA] flex items-center justify-center mx-auto mb-5">
+                  {service.icon}
+                </div>
+                <h3 className="font-display text-2xl font-bold text-[#241B20] mb-2">
                   {service.title}
                 </h3>
-                <p className="text-gray-500 text-sm">{service.desc}</p>
+                <p className="text-[#5E4B56] text-sm leading-relaxed">
+                  {service.desc}
+                </p>
               </div>
             ))}
           </div>
@@ -159,31 +313,34 @@ const Home = () => {
 
       {/* ========== GALLERY PREVIEW ========== */}
       {galleryImages.length > 0 && (
-        <section className="py-20 bg-gray-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-14">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
-                Our <span className="text-amber-500">Gallery</span>
+        <section className="py-16 md:py-24 bg-white">
+          <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-12">
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A67C2E]">
+                Lookbook
+              </span>
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#241B20] mt-2 mb-3">
+                Recent <span className="text-[#6B1D3A]">Creations</span>
               </h2>
-              <p className="text-gray-500 max-w-xl mx-auto">
-                A glimpse of our finest work and creations.
-              </p>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
               {galleryImages.map((img) => (
                 <div
                   key={img._id}
-                  className="relative group overflow-hidden rounded-xl aspect-square"
+                  className="card-3d relative group overflow-hidden rounded-2xl aspect-square border border-[#EEDFD6]"
                 >
                   <img
                     src={img.imageUrl}
                     alt={img.caption || "Gallery"}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    loading="lazy"
                   />
                   {img.caption && (
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end">
-                      <p className="text-white text-sm p-4">{img.caption}</p>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#241B20]/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end">
+                      <p className="text-white text-sm p-4 font-medium">
+                        {img.caption}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -193,7 +350,7 @@ const Home = () => {
             <div className="text-center mt-10">
               <Link
                 to="/gallery"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all font-medium"
+                className="inline-flex items-center gap-2 px-7 py-3 bg-[#6B1D3A] text-white rounded-full hover:bg-[#53152C] transition-all font-semibold text-sm shadow-md"
               >
                 View Full Gallery <FaArrowRight />
               </Link>
@@ -204,22 +361,25 @@ const Home = () => {
 
       {/* ========== REVIEWS SECTION ========== */}
       {reviews.length > 0 && (
-        <section className="py-20 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-14">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
-                What Our <span className="text-amber-500">Customers Say</span>
+        <section className="py-16 md:py-24 bg-[#FDFBF7]">
+          <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-12">
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A67C2E]">
+                Testimonials
+              </span>
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#241B20] mt-2">
+                Words From Our <span className="text-[#6B1D3A]">Clients</span>
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
               {reviews.map((review) => (
                 <div
                   key={review._id}
-                  className="bg-gray-50 rounded-xl p-6 border border-gray-100"
+                  className="card-3d bg-white rounded-2xl p-7 border border-[#EEDFD6] shadow-sm"
                 >
-                  <FaQuoteLeft className="text-amber-400 text-2xl mb-4" />
-                  <p className="text-gray-600 text-sm mb-4 leading-relaxed">
+                  <FaQuoteLeft className="text-[#C59B27] text-2xl mb-4" />
+                  <p className="text-[#4A3842] text-sm mb-5 leading-relaxed">
                     "{review.reviewText}"
                   </p>
                   <div className="flex items-center gap-1 mb-2">
@@ -227,15 +387,13 @@ const Home = () => {
                       <FaStar
                         key={i}
                         className={
-                          i < review.rating
-                            ? "text-amber-400"
-                            : "text-gray-300"
+                          i < review.rating ? "text-[#C59B27]" : "text-gray-200"
                         }
                         size={14}
                       />
                     ))}
                   </div>
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-[#241B20] text-sm">
                     {review.customerName}
                   </p>
                 </div>
@@ -245,9 +403,9 @@ const Home = () => {
             <div className="text-center mt-10">
               <Link
                 to="/reviews"
-                className="inline-flex items-center gap-2 text-amber-500 hover:text-amber-600 font-medium transition-colors"
+                className="inline-flex items-center gap-2 text-[#6B1D3A] hover:text-[#53152C] font-semibold text-sm transition-colors"
               >
-                See all reviews & leave yours <FaArrowRight />
+                See all reviews & share yours <FaArrowRight />
               </Link>
             </div>
           </div>
@@ -255,20 +413,29 @@ const Home = () => {
       )}
 
       {/* ========== CTA SECTION ========== */}
-      <section className="py-16 bg-gradient-to-r from-slate-900 to-indigo-900">
+      <section className="py-16 md:py-20 bg-gradient-to-r from-[#6B1D3A] via-[#7D2445] to-[#57162E] text-white">
         <div className="max-w-4xl mx-auto px-4 text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
-            Ready to Get Your Perfect Fit?
+          <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">
+            Ready for Your Next Custom Outfit?
           </h2>
-          <p className="text-gray-300 mb-8 text-lg">
-            Visit our shop or reach out to us. We'd love to create something special for you.
+          <p className="text-rose-100/90 mb-8 text-base sm:text-lg max-w-2xl mx-auto">
+            Visit our ladies boutique for personal measurements, fabric advice,
+            and bridal blouse styling.
           </p>
-          <Link
-            to="/contact"
-            className="inline-block px-8 py-3 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all shadow-lg shadow-amber-500/25"
-          >
-            Contact Us Today
-          </Link>
+          <div className="flex flex-wrap justify-center gap-4">
+            <Link
+              to="/contact"
+              className="px-8 py-3.5 bg-gradient-to-r from-[#C59B27] to-[#D4AF37] text-[#241B20] font-semibold rounded-full hover:brightness-105 transition-all shadow-lg"
+            >
+              Visit or Contact Us
+            </Link>
+            <Link
+              to="/about"
+              className="px-8 py-3.5 border border-white/40 text-white font-semibold rounded-full hover:bg-white/10 transition-all"
+            >
+              Meet Our Team
+            </Link>
+          </div>
         </div>
       </section>
     </div>

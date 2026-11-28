@@ -3,6 +3,10 @@ import toast from "react-hot-toast";
 import api from "../../api/axios";
 import { FaTrash, FaEye, FaEyeSlash, FaUpload, FaEdit, FaCheck, FaTimes } from "react-icons/fa";
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+const MAX_CAPTION_LENGTH = 100;
+
 const CATEGORIES = [
   "Blouse",
   "Bridal",
@@ -33,6 +37,9 @@ const AdminGallery = () => {
       const res = await api.get("/api/gallery/admin/all");
       setImages(res.data);
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to load gallery:", error);
+      }
       toast.error("Failed to load gallery");
     } finally {
       setLoading(false);
@@ -43,11 +50,23 @@ const AdminGallery = () => {
     fetchImages();
   }, []);
 
+  const validateImageFile = (selected) => {
+    if (!ALLOWED_IMAGE_TYPES.includes(selected.type)) {
+      return "Only JPG, PNG, and WebP images are allowed";
+    }
+    if (selected.size > MAX_IMAGE_SIZE) {
+      return "Image must be under 2MB";
+    }
+    return null;
+  };
+
   const handleFileChange = (e) => {
     const selected = e.target.files[0];
     if (!selected) return;
-    if (selected.size > 2 * 1024 * 1024) {
-      toast.error("Image must be under 2MB");
+    const fileError = validateImageFile(selected);
+    if (fileError) {
+      toast.error(fileError);
+      e.target.value = "";
       return;
     }
     setFile(selected);
@@ -61,9 +80,20 @@ const AdminGallery = () => {
       return;
     }
 
+    const fileError = validateImageFile(file);
+    if (fileError) {
+      toast.error(fileError);
+      return;
+    }
+
+    if (caption.trim().length > MAX_CAPTION_LENGTH) {
+      toast.error(`Caption must be ${MAX_CAPTION_LENGTH} characters or fewer`);
+      return;
+    }
+
     const formData = new FormData();
     formData.append("image", file);
-    formData.append("caption", caption);
+    formData.append("caption", caption.trim());
     formData.append("category", category);
 
     try {
@@ -77,6 +107,9 @@ const AdminGallery = () => {
       setCaption("");
       fetchImages();
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Gallery upload failed:", error);
+      }
       toast.error(error.response?.data?.message || error.response?.data?.error || "Upload failed");
     } finally {
       setUploading(false);
@@ -91,6 +124,9 @@ const AdminGallery = () => {
         prev.map((img) => (img._id === id ? res.data.gallery : img))
       );
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to update gallery visibility:", error);
+      }
       toast.error("Failed to update visibility");
     }
   };
@@ -102,6 +138,9 @@ const AdminGallery = () => {
       toast.success("Image deleted");
       setImages((prev) => prev.filter((img) => img._id !== id));
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to delete gallery image:", error);
+      }
       toast.error("Failed to delete image");
     }
   };
@@ -112,14 +151,25 @@ const AdminGallery = () => {
   };
 
   const saveEdit = async (id) => {
+    if (editData.caption.trim().length > MAX_CAPTION_LENGTH) {
+      toast.error(`Caption must be ${MAX_CAPTION_LENGTH} characters or fewer`);
+      return;
+    }
+
     try {
-      const res = await api.put(`/api/gallery/${id}`, editData);
+      const res = await api.put(`/api/gallery/${id}`, {
+        ...editData,
+        caption: editData.caption.trim(),
+      });
       toast.success("Updated");
       setImages((prev) =>
         prev.map((img) => (img._id === id ? res.data.gallery : img))
       );
       setEditingId(null);
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to update gallery image:", error);
+      }
       toast.error("Failed to update");
     }
   };
@@ -168,6 +218,7 @@ const AdminGallery = () => {
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="e.g. Bridal Lehenga Blouse"
+              maxLength={MAX_CAPTION_LENGTH}
               className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
             />
           </div>
@@ -243,6 +294,7 @@ const AdminGallery = () => {
                         setEditData({ ...editData, caption: e.target.value })
                       }
                       placeholder="Caption"
+                      maxLength={MAX_CAPTION_LENGTH}
                       className="w-full px-3 py-1.5 text-sm border rounded-md"
                     />
                     <select

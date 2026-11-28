@@ -2,6 +2,12 @@ import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../../api/axios";
 import {
+  cleanPhone,
+  isValidPhone,
+  validateMeasurements,
+  exportToCsv,
+} from "../../utils/validators";
+import {
   FaPlus,
   FaSearch,
   FaEdit,
@@ -10,6 +16,7 @@ import {
   FaRulerCombined,
   FaChevronDown,
   FaChevronUp,
+  FaDownload,
 } from "react-icons/fa";
 
 const EMPTY_MEASUREMENTS = {
@@ -28,17 +35,77 @@ const EMPTY_MEASUREMENTS = {
 };
 
 const MEASUREMENT_FIELDS = [
-  { key: "blouseLength", label: "Blouse Length" },
-  { key: "chest", label: "Chest" },
-  { key: "waist", label: "Waist" },
-  { key: "shoulder", label: "Shoulder" },
-  { key: "sleeveLength", label: "Sleeve Length" },
-  { key: "armhole", label: "Armhole" },
-  { key: "frontNeck", label: "Front Neck" },
-  { key: "backNeck", label: "Back Neck" },
-  { key: "kurtiLength", label: "Kurti Length" },
-  { key: "hip", label: "Hip" },
-  { key: "salwarLength", label: "Salwar Length" },
+  {
+    key: "blouseLength",
+    label: "Blouse Length",
+    presets: ["12", "12.5", "13", "13.5", "14", "14.5", "15"],
+  },
+  {
+    key: "chest",
+    label: "Chest",
+    presets: ["30", "32", "34", "36", "38", "40", "42", "44"],
+  },
+  {
+    key: "waist",
+    label: "Waist",
+    presets: ["26", "28", "30", "32", "34", "36", "38", "40"],
+  },
+  {
+    key: "shoulder",
+    label: "Shoulder",
+    presets: ["13", "13.5", "14", "14.5", "15", "15.5", "16"],
+  },
+  {
+    key: "sleeveLength",
+    label: "Sleeve Length",
+    presets: ["4", "5", "6", "9", "10", "11", "15", "17"],
+  },
+  {
+    key: "armhole",
+    label: "Armhole",
+    presets: ["14", "15", "16", "17", "18", "19"],
+  },
+  {
+    key: "frontNeck",
+    label: "Front Neck",
+    presets: ["5.5", "6", "6.5", "7", "7.5", "8"],
+  },
+  {
+    key: "backNeck",
+    label: "Back Neck",
+    presets: ["7", "8", "9", "10", "11", "12"],
+  },
+  {
+    key: "kurtiLength",
+    label: "Kurti Length",
+    presets: ["36", "38", "40", "42", "44", "46"],
+  },
+  {
+    key: "hip",
+    label: "Hip",
+    presets: ["34", "36", "38", "40", "42", "44", "46"],
+  },
+  {
+    key: "salwarLength",
+    label: "Salwar Length",
+    presets: ["36", "38", "39", "40", "41", "42"],
+  },
+];
+
+const MEASUREMENT_LABELS = Object.fromEntries(
+  MEASUREMENT_FIELDS.map((f) => [f.key, f.label])
+);
+
+const NOTE_QUICK_TAGS = [
+  "Princess Cut",
+  "Boat Neck",
+  "Deep Back",
+  "Padded",
+  "3/4 Sleeve",
+  "Megna Sleeve",
+  "Piping",
+  "Back Hook",
+  "Side Zip",
 ];
 
 const normalizeMeasurements = (m = {}) => {
@@ -50,7 +117,126 @@ const normalizeMeasurements = (m = {}) => {
 };
 
 const countFilledMeasurements = (m = {}) =>
-  MEASUREMENT_FIELDS.filter(({ key }) => String(m?.[key] || "").trim() !== "").length;
+  MEASUREMENT_FIELDS.filter(({ key }) => String(m?.[key] || "").trim() !== "")
+    .length;
+
+const toggleNoteTag = (currentNotes = "", tag) => {
+  const parts = String(currentNotes)
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const exists = parts.some((p) => p.toLowerCase() === tag.toLowerCase());
+  if (exists) {
+    return parts
+      .filter((p) => p.toLowerCase() !== tag.toLowerCase())
+      .join(", ");
+  }
+  return [...parts, tag].join(", ");
+};
+
+const hasNoteTag = (currentNotes = "", tag) => {
+  const parts = String(currentNotes)
+    .split(",")
+    .map((p) => p.trim().toLowerCase());
+  return parts.includes(tag.toLowerCase());
+};
+
+const MeasurementEditor = ({
+  measurements,
+  onChange,
+  errors = {},
+  gridClassName = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4",
+}) => (
+  <div className="space-y-4">
+    <div className={gridClassName}>
+      {MEASUREMENT_FIELDS.map(({ key, label, presets }) => {
+        const currentVal = String(measurements[key] ?? "").trim();
+        const fieldError = errors[key];
+        return (
+          <div
+            key={key}
+            className={`p-2.5 rounded-lg border ${
+              fieldError
+                ? "border-red-300 bg-red-50/40"
+                : "border-gray-200 bg-gray-50/40"
+            }`}
+          >
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {label}
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Type or choose (in)"
+              value={measurements[key] ?? ""}
+              onChange={(e) => onChange(key, e.target.value)}
+              className={`w-full px-3 py-1.5 text-sm bg-white rounded-md border outline-none focus:ring-2 focus:ring-amber-400 ${
+                fieldError ? "border-red-400" : "border-gray-300"
+              }`}
+            />
+            {fieldError && (
+              <p className="text-[11px] text-red-600 mt-1">{fieldError}</p>
+            )}
+            <div className="flex flex-wrap gap-1 mt-2">
+              {presets.map((preset) => {
+                const isSelected = currentVal === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onChange(key, preset)}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded border transition-colors ${
+                      isSelected
+                        ? "bg-amber-500 text-slate-900 border-amber-500 font-semibold"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-amber-400 hover:text-slate-900"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+
+    <div>
+      <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+        Measurement Notes
+      </label>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {NOTE_QUICK_TAGS.map((tag) => {
+          const active = hasNoteTag(measurements.notes, tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              onClick={() =>
+                onChange("notes", toggleNoteTag(measurements.notes, tag))
+              }
+              className={`px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
+                active
+                  ? "bg-amber-500 text-slate-900 border-amber-500 font-semibold"
+                  : "bg-white text-gray-600 border-gray-300 hover:border-amber-400 hover:text-slate-900"
+              }`}
+            >
+              {active ? `✓ ${tag}` : `+ ${tag}`}
+            </button>
+          );
+        })}
+      </div>
+      <textarea
+        rows={2}
+        placeholder="e.g. Deep back neck with dori, loose sleeve fitting..."
+        value={measurements.notes ?? ""}
+        onChange={(e) => onChange("notes", e.target.value)}
+        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+      />
+    </div>
+  </div>
+);
 
 const AdminCustomers = () => {
   const [customers, setCustomers] = useState([]);
@@ -59,6 +245,7 @@ const AdminCustomers = () => {
   const [showForm, setShowForm] = useState(false);
   const [showMeasurementsInForm, setShowMeasurementsInForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -69,7 +256,10 @@ const AdminCustomers = () => {
 
   // Quick Measurements Modal state
   const [measurementModalCustomer, setMeasurementModalCustomer] = useState(null);
-  const [modalMeasurements, setModalMeasurements] = useState({ ...EMPTY_MEASUREMENTS });
+  const [modalMeasurements, setModalMeasurements] = useState({
+    ...EMPTY_MEASUREMENTS,
+  });
+  const [modalErrors, setModalErrors] = useState({});
   const [savingMeasurements, setSavingMeasurements] = useState(false);
 
   const fetchCustomers = async () => {
@@ -96,6 +286,7 @@ const AdminCustomers = () => {
       gender: "Female",
       measurements: { ...EMPTY_MEASUREMENTS },
     });
+    setFormErrors({});
     setEditingId(null);
     setShowForm(false);
     setShowMeasurementsInForm(false);
@@ -103,20 +294,50 @@ const AdminCustomers = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.phone) {
-      toast.error("Name and phone are required");
+    const errors = {};
+    const trimmedName = form.name.trim();
+    const normalizedPhone = cleanPhone(form.phone);
+
+    if (trimmedName.length < 2) {
+      errors.name = "Name must be at least 2 characters";
+    }
+    if (!isValidPhone(form.phone)) {
+      errors.phone = "Enter a valid 10-digit mobile number";
+    }
+
+    const measurementCheck = validateMeasurements(
+      form.measurements,
+      MEASUREMENT_LABELS
+    );
+    if (!measurementCheck.valid) {
+      Object.assign(errors, measurementCheck.errors);
+      setShowMeasurementsInForm(true);
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      toast.error(
+        errors.name || errors.phone || measurementCheck.message || "Check form fields"
+      );
       return;
     }
 
+    setFormErrors({});
+    const payload = {
+      ...form,
+      name: trimmedName,
+      phone: normalizedPhone,
+    };
+
     try {
       if (editingId) {
-        const res = await api.put(`/api/customers/${editingId}`, form);
+        const res = await api.put(`/api/customers/${editingId}`, payload);
         toast.success("Customer updated");
         setCustomers((prev) =>
           prev.map((c) => (c._id === editingId ? res.data.customer : c))
         );
       } else {
-        const res = await api.post("/api/customers/add", form);
+        const res = await api.post("/api/customers/add", payload);
         toast.success("Customer added");
         setCustomers((prev) => [res.data.customer, ...prev]);
       }
@@ -134,6 +355,7 @@ const AdminCustomers = () => {
       gender: customer.gender || "Female",
       measurements: normalizeMeasurements(customer.measurements),
     });
+    setFormErrors({});
     setEditingId(customer._id);
     setShowForm(true);
     setShowMeasurementsInForm(countFilledMeasurements(customer.measurements) > 0);
@@ -153,16 +375,29 @@ const AdminCustomers = () => {
   const openMeasurementsModal = (customer) => {
     setMeasurementModalCustomer(customer);
     setModalMeasurements(normalizeMeasurements(customer.measurements));
+    setModalErrors({});
   };
 
   const closeMeasurementsModal = () => {
     setMeasurementModalCustomer(null);
     setModalMeasurements({ ...EMPTY_MEASUREMENTS });
+    setModalErrors({});
   };
 
   const handleSaveModalMeasurements = async (e) => {
     e.preventDefault();
     if (!measurementModalCustomer) return;
+
+    const measurementCheck = validateMeasurements(
+      modalMeasurements,
+      MEASUREMENT_LABELS
+    );
+    if (!measurementCheck.valid) {
+      setModalErrors(measurementCheck.errors);
+      toast.error(measurementCheck.message);
+      return;
+    }
+    setModalErrors({});
 
     try {
       setSavingMeasurements(true);
@@ -194,6 +429,46 @@ const AdminCustomers = () => {
       c.customerId?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      toast.error("No customers to export");
+      return;
+    }
+
+    const headers = [
+      { key: "customerId", label: "Customer ID" },
+      { key: "name", label: "Name" },
+      { key: "phone", label: "Phone" },
+      { key: "gender", label: "Gender" },
+      { key: "address", label: "Address" },
+      ...MEASUREMENT_FIELDS.map(({ key, label }) => ({ key, label })),
+      { key: "notes", label: "Measurement Notes" },
+    ];
+
+    const rows = filtered.map((c) => {
+      const m = c.measurements || {};
+      const row = {
+        customerId: c.customerId || "",
+        name: c.name || "",
+        phone: c.phone || "",
+        gender: c.gender || "Female",
+        address: c.address || "",
+        notes: m.notes || "",
+      };
+      for (const { key } of MEASUREMENT_FIELDS) {
+        row[key] = m[key] ?? "";
+      }
+      return row;
+    });
+
+    exportToCsv(
+      `customers-${new Date().toISOString().slice(0, 10)}.csv`,
+      rows,
+      headers
+    );
+    toast.success(`Exported ${rows.length} customer(s)`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -204,15 +479,24 @@ const AdminCustomers = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            resetForm();
-            setShowForm(true);
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all"
-        >
-          <FaPlus /> Add Customer
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-slate-700 font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-all"
+          >
+            <FaDownload /> Export CSV
+          </button>
+          <button
+            onClick={() => {
+              resetForm();
+              setShowForm(true);
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 text-slate-900 font-semibold rounded-lg hover:bg-amber-400 transition-all"
+          >
+            <FaPlus /> Add Customer
+          </button>
+        </div>
       </div>
 
       {/* Add/Edit Form */}
@@ -235,20 +519,46 @@ const AdminCustomers = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <input
-              type="text"
-              placeholder="Full Name *"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-            />
-            <input
-              type="tel"
-              placeholder="Phone Number *"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-            />
+            <div>
+              <input
+                type="text"
+                placeholder="Full Name *"
+                value={form.name}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  if (formErrors.name) {
+                    setFormErrors((prev) => ({ ...prev, name: undefined }));
+                  }
+                }}
+                className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-amber-400 outline-none ${
+                  formErrors.name ? "border-red-400" : "border-gray-300"
+                }`}
+              />
+              {formErrors.name && (
+                <p className="text-xs text-red-600 mt-1">{formErrors.name}</p>
+              )}
+            </div>
+
+            <div>
+              <input
+                type="tel"
+                placeholder="Phone Number * (10 digits)"
+                value={form.phone}
+                onChange={(e) => {
+                  setForm({ ...form, phone: e.target.value });
+                  if (formErrors.phone) {
+                    setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                  }
+                }}
+                className={`w-full px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-amber-400 outline-none ${
+                  formErrors.phone ? "border-red-400" : "border-gray-300"
+                }`}
+              />
+              {formErrors.phone && (
+                <p className="text-xs text-red-600 mt-1">{formErrors.phone}</p>
+              )}
+            </div>
+
             <select
               value={form.gender}
               onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -257,6 +567,7 @@ const AdminCustomers = () => {
               <option value="Female">Female</option>
               <option value="Other">Other</option>
             </select>
+
             <input
               type="text"
               placeholder="Address"
@@ -275,58 +586,29 @@ const AdminCustomers = () => {
             >
               <span className="inline-flex items-center gap-2">
                 <FaRulerCombined className="text-amber-600" />
-                Measurements (in inches)
+                Measurements (in inches — choose preset or type custom)
               </span>
               {showMeasurementsInForm ? <FaChevronUp /> : <FaChevronDown />}
             </button>
 
             {showMeasurementsInForm && (
-              <div className="p-4 space-y-4 bg-white">
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {MEASUREMENT_FIELDS.map(({ key, label }) => (
-                    <div key={key}>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">
-                        {label}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 14.5"
-                        value={form.measurements[key]}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            measurements: {
-                              ...form.measurements,
-                              [key]: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Measurement Notes
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="e.g. Deep back neck with dori, loose sleeve fitting..."
-                    value={form.measurements.notes}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        measurements: {
-                          ...form.measurements,
-                          notes: e.target.value,
-                        },
-                      })
+              <div className="p-4 bg-white">
+                <MeasurementEditor
+                  measurements={form.measurements}
+                  errors={formErrors}
+                  onChange={(key, value) => {
+                    setForm((prev) => ({
+                      ...prev,
+                      measurements: {
+                        ...prev.measurements,
+                        [key]: value,
+                      },
+                    }));
+                    if (formErrors[key]) {
+                      setFormErrors((prev) => ({ ...prev, [key]: undefined }));
                     }
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-                  />
-                </div>
+                  }}
+                />
               </div>
             )}
           </div>
@@ -396,7 +678,9 @@ const AdminCustomers = () => {
                       {c.name}
                     </td>
                     <td className="py-3 px-4 text-gray-600">{c.phone}</td>
-                    <td className="py-3 px-4 text-gray-600">{c.gender || "Female"}</td>
+                    <td className="py-3 px-4 text-gray-600">
+                      {c.gender || "Female"}
+                    </td>
                     <td className="py-3 px-4 text-gray-500 max-w-xs truncate">
                       {c.address || "—"}
                     </td>
@@ -447,15 +731,16 @@ const AdminCustomers = () => {
       {/* Measurements View/Edit Modal */}
       {measurementModalCustomer && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white">
+          <div className="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
                 <h3 className="font-bold text-slate-900 flex items-center gap-2">
                   <FaRulerCombined className="text-amber-500" />
                   Measurements — {measurementModalCustomer.name}
                 </h3>
                 <p className="text-xs text-gray-500">
-                  {measurementModalCustomer.customerId} • {measurementModalCustomer.phone}
+                  {measurementModalCustomer.customerId} •{" "}
+                  {measurementModalCustomer.phone}
                 </p>
               </div>
               <button
@@ -467,46 +752,24 @@ const AdminCustomers = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveModalMeasurements} className="p-5 space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {MEASUREMENT_FIELDS.map(({ key, label }) => (
-                  <div key={key}>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                      {label}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="—"
-                      value={modalMeasurements[key]}
-                      onChange={(e) =>
-                        setModalMeasurements((prev) => ({
-                          ...prev,
-                          [key]: e.target.value,
-                        }))
-                      }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Notes
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Special fitting notes..."
-                  value={modalMeasurements.notes}
-                  onChange={(e) =>
-                    setModalMeasurements((prev) => ({
-                      ...prev,
-                      notes: e.target.value,
-                    }))
+            <form
+              onSubmit={handleSaveModalMeasurements}
+              className="p-5 space-y-4"
+            >
+              <MeasurementEditor
+                measurements={modalMeasurements}
+                errors={modalErrors}
+                gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+                onChange={(key, value) => {
+                  setModalMeasurements((prev) => ({
+                    ...prev,
+                    [key]: value,
+                  }));
+                  if (modalErrors[key]) {
+                    setModalErrors((prev) => ({ ...prev, [key]: undefined }));
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-                />
-              </div>
+                }}
+              />
 
               <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
                 <button

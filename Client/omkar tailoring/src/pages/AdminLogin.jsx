@@ -6,6 +6,7 @@ import { GiSewingNeedle } from "react-icons/gi";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -16,24 +17,51 @@ const AdminLogin = () => {
     }
   }, [navigate]);
   const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const validateForm = () => {
+    const nextErrors = {};
+    const trimmedEmail = form.email.trim();
+
+    if (!trimmedEmail) {
+      nextErrors.email = "Email is required";
+    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+      nextErrors.email = "Please enter a valid email address";
+    }
+
+    if (!form.password.trim()) {
+      nextErrors.password = "Password is required";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0 ? null : Object.values(nextErrors)[0];
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.email || !form.password) {
-      toast.error("Please fill all fields");
+    const firstError = validateForm();
+    if (firstError) {
+      toast.error(firstError);
       return;
     }
 
     try {
       setLoading(true);
-      const res = await axios.post(`${API}/api/auth/login`, form);
+      const res = await axios.post(`${API}/api/auth/login`, {
+        email: form.email.trim(),
+        password: form.password,
+      });
 
       // Store token and admin info
       localStorage.setItem("token", res.data.token);
@@ -44,6 +72,9 @@ const AdminLogin = () => {
       // Navigate to admin dashboard (we'll build this later)
       navigate("/admin/dashboard");
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Admin login error:", error);
+      }
       toast.error(error.response?.data?.message || "Login failed");
     } finally {
       setLoading(false);
@@ -79,8 +110,11 @@ const AdminLogin = () => {
                 value={form.email}
                 onChange={handleChange}
                 placeholder="admin@example.com"
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all"
+                className={`w-full px-4 py-3 rounded-lg border ${errors.email ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all`}
               />
+              {errors.email && (
+                <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+              )}
             </div>
 
             <div>
@@ -94,7 +128,7 @@ const AdminLogin = () => {
                   value={form.password}
                   onChange={handleChange}
                   placeholder="Enter your password"
-                  className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all pr-12"
+                  className={`w-full px-4 py-3 rounded-lg border ${errors.password ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all pr-12`}
                 />
                 <button
                   type="button"
@@ -104,6 +138,9 @@ const AdminLogin = () => {
                   {showPassword ? <FaEyeSlash /> : <FaEye />}
                 </button>
               </div>
+              {errors.password && (
+                <p className="text-red-500 text-xs mt-1">{errors.password}</p>
+              )}
             </div>
 
             <button

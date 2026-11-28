@@ -2,55 +2,38 @@ import React, { useState } from "react";
 import axios from "axios";
 import {
   FaSearch,
-  FaCheck,
-  FaCut,
   FaCheckCircle,
-  FaBoxOpen,
   FaClock,
   FaBolt,
-  FaExclamationCircle,
+  FaWhatsapp,
 } from "react-icons/fa";
-import { GiSewingMachine } from "react-icons/gi";
+import { GiScissors, GiSewingMachine, GiDress } from "react-icons/gi";
+import { useSettings } from "../context/SettingsContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const ORDER_STEPS = [
-  { key: "Pending", label: "Pending", icon: FaClock },
-  { key: "Cutting", label: "Cutting", icon: FaCut },
-  { key: "Stitching", label: "Stitching", icon: GiSewingMachine },
-  { key: "Ready", label: "Ready", icon: FaCheckCircle },
-  { key: "Delivered", label: "Delivered", icon: FaBoxOpen },
+const STEPS = [
+  { key: "Pending", label: "Order Received", icon: <FaClock /> },
+  { key: "Cutting", label: "Cutting", icon: <GiScissors /> },
+  { key: "Stitching", label: "Stitching", icon: <GiSewingMachine /> },
+  { key: "Ready", label: "Ready for Pickup", icon: <GiDress /> },
+  { key: "Delivered", label: "Delivered", icon: <FaCheckCircle /> },
 ];
 
-const formatDate = (dateStr) => {
-  if (!dateStr) return "Not scheduled";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "Not scheduled";
-  return d.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-};
-
-const formatCurrency = (amount) => {
-  const num = Number(amount);
-  if (Number.isNaN(num)) return "₹0";
-  return `₹${num.toLocaleString("en-IN")}`;
-};
-
 const TrackOrder = () => {
+  const { settings } = useSettings();
   const [orderId, setOrderId] = useState("");
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const whatsappClean = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
+
   const handleTrack = async (e) => {
     e.preventDefault();
     const trimmed = orderId.trim();
     if (!trimmed) {
-      setError("Please enter your Order ID (e.g., ORD-2026-1).");
-      setOrder(null);
+      setError("Please enter your Order ID (e.g. ORD-2026-001)");
       return;
     }
 
@@ -58,255 +41,197 @@ const TrackOrder = () => {
       setLoading(true);
       setError("");
       setOrder(null);
-      const res = await axios.get(`${API}/api/orders/track/${encodeURIComponent(trimmed)}`);
+      const res = await axios.get(
+        `${API}/api/orders/track/${encodeURIComponent(trimmed)}`
+      );
       setOrder(res.data);
     } catch (err) {
-      if (err.response?.status === 404) {
-        setError(
-          `No order found with ID "${trimmed}". Please check your Order ID and try again.`
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-            "Unable to fetch order status right now. Please try again later."
-        );
-      }
+      setError(
+        err.response?.data?.message ||
+          "Order not found. Please check your Order ID."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const currentStepIndex = order
-    ? ORDER_STEPS.findIndex(
-        (step) => step.key.toLowerCase() === String(order.status || "").toLowerCase()
+    ? Math.max(
+        0,
+        STEPS.findIndex((s) => s.key === order.status)
       )
-    : -1;
-
-  const customerName = order?.customerName || order?.customer?.name || "Valued Customer";
-  const price = Number(order?.price ?? 0);
-  const advance = Number(order?.advance ?? 0);
-  const balance =
-    order?.balance !== undefined && order?.balance !== null
-      ? Number(order.balance)
-      : Math.max(price - advance, 0);
+    : 0;
 
   return (
-    <div>
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-slate-900 to-indigo-900 py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4">
-            Track Your <span className="text-amber-400">Order</span>
+    <div className="bg-[#FDFBF7] min-h-screen">
+      {/* Header */}
+      <section className="bg-gradient-to-br from-[#F9EFEA] via-[#FDFBF7] to-[#F4E6DC] py-16 md:py-24 border-b border-[#EEDFD6]">
+        <div className="max-w-7xl mx-auto px-4 text-center animate-fade-up">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-[#E6D4CA] text-[#6B1D3A] text-xs font-semibold uppercase tracking-widest mb-4 shadow-sm">
+            Live Status
+          </span>
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#241B20] mb-4">
+            Track Your <span className="text-[#6B1D3A]">Order</span>
           </h1>
-          <p className="text-gray-300 max-w-2xl mx-auto text-lg">
-            Enter your Order ID to check the live stitching progress, delivery
-            date, and payment summary of your outfit.
+          <p className="text-[#5E4B56] max-w-xl mx-auto text-base sm:text-lg">
+            Enter the Order ID shared by our boutique to check your live
+            stitching progress and delivery details.
           </p>
         </div>
       </section>
 
-      {/* Search & Result Section */}
-      <section className="py-14 sm:py-20 bg-gray-50 min-h-[55vh]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Search Card */}
-          <div className="bg-white rounded-2xl shadow-md border border-gray-100 p-6 sm:p-8 mb-8">
-            <form onSubmit={handleTrack} className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-grow">
-                <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={orderId}
-                  onChange={(e) => setOrderId(e.target.value)}
-                  placeholder="Enter Order ID (e.g., ORD-2026-1)"
-                  className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition-all text-slate-900"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-8 py-3.5 bg-amber-500 text-slate-900 font-semibold rounded-xl hover:bg-amber-400 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0 shadow-sm"
-              >
-                {loading ? "Tracking..." : "Track Order"}
-              </button>
-            </form>
-          </div>
+      {/* Search & Result */}
+      <section className="py-14 md:py-20">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          <form
+            onSubmit={handleTrack}
+            className="bg-white p-3 sm:p-4 rounded-2xl shadow-md border border-[#EEDFD6] flex flex-col sm:flex-row gap-3"
+          >
+            <input
+              type="text"
+              value={orderId}
+              onChange={(e) => setOrderId(e.target.value)}
+              placeholder="Enter Order ID (e.g. ORD-2026-001)"
+              className="flex-1 px-4 py-3 rounded-xl border border-[#E6D4CA] bg-[#FDFBF7] focus:ring-2 focus:ring-[#6B1D3A] focus:border-transparent outline-none text-[#241B20] font-mono uppercase"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-7 py-3 bg-[#6B1D3A] text-white font-semibold rounded-xl hover:bg-[#53152C] transition-all inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <FaSearch />
+              {loading ? "Checking..." : "Track Order"}
+            </button>
+          </form>
 
-          {/* Loading State */}
-          {loading && (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
-              <div className="inline-block w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-gray-500 mt-4">Fetching your order details...</p>
+          {error && (
+            <div className="mt-6 bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-2xl text-sm text-center">
+              {error}
             </div>
           )}
 
-          {/* Error State */}
-          {!loading && error && (
-            <div className="bg-red-50 border border-red-200 rounded-2xl p-6 flex items-start gap-4 text-red-800">
-              <FaExclamationCircle className="text-red-500 text-2xl shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-semibold text-base mb-1">Order Not Found</h3>
-                <p className="text-sm text-red-700">{error}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Order Result */}
-          {!loading && order && (
-            <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
-              {/* Header */}
-              <div className="bg-slate-900 px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          {order && (
+            <div className="mt-8 bg-white rounded-3xl shadow-md border border-[#EEDFD6] p-6 sm:p-8 space-y-8 animate-fade-up">
+              {/* Top Summary */}
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#F2E7E1] pb-5">
                 <div>
-                  <p className="text-amber-400 text-xs uppercase tracking-wider font-semibold mb-1">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#A67C2E]">
                     Order ID
+                  </span>
+                  <h2 className="font-mono text-2xl font-bold text-[#241B20]">
+                    {order.orderId}
+                  </h2>
+                  <p className="text-sm text-[#5E4B56] mt-1">
+                    Customer:{" "}
+                    <span className="font-semibold text-[#241B20]">
+                      {order.customerName}
+                    </span>
                   </p>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h2 className="text-2xl font-bold text-white">
-                      {order.orderId}
-                    </h2>
-                    {order.isUrgent && (
-                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-500 text-white">
-                        <FaBolt size={10} /> Urgent
-                      </span>
-                    )}
-                  </div>
                 </div>
-                <div className="sm:text-right">
-                  <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">
-                    Current Status
-                  </p>
-                  <span className="inline-block px-4 py-1.5 rounded-full text-sm font-semibold bg-amber-500 text-slate-900">
+
+                <div className="flex flex-col items-end gap-2">
+                  <span className="px-4 py-1.5 rounded-full text-sm font-semibold bg-[#F9EFEA] text-[#6B1D3A] border border-[#E6D4CA]">
                     {order.status}
                   </span>
+                  {order.isUrgent && (
+                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                      <FaBolt size={10} /> Urgent Order
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Progress Stepper */}
-              <div className="px-6 sm:px-8 py-8 border-b border-gray-100">
-                <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-6">
+              {/* Stepper */}
+              <div>
+                <h3 className="text-sm font-semibold text-[#5E4B56] mb-5">
                   Stitching Progress
                 </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                  {ORDER_STEPS.map((step, index) => {
-                    const Icon = step.icon;
-                    const isCompleted = currentStepIndex > index;
-                    const isCurrent = currentStepIndex === index;
-                    const isActiveOrDone = isCompleted || isCurrent;
-
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {STEPS.map((step, idx) => {
+                    const completed = idx <= currentStepIndex;
+                    const active = idx === currentStepIndex;
                     return (
                       <div
                         key={step.key}
-                        className={`relative flex flex-col items-center text-center p-3 rounded-xl border transition-all ${
-                          isCurrent
-                            ? "bg-amber-50 border-amber-400 shadow-sm"
-                            : isCompleted
-                            ? "bg-emerald-50 border-emerald-200"
-                            : "bg-gray-50 border-gray-200 opacity-60"
+                        className={`p-3 rounded-2xl border text-center transition-all ${
+                          active
+                            ? "bg-[#F9EFEA] border-[#6B1D3A] text-[#6B1D3A] shadow-sm"
+                            : completed
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                            : "bg-[#FDFBF7] border-[#EEDFD6] text-[#9A8791]"
                         }`}
                       >
-                        <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center mb-2 ${
-                            isCurrent
-                              ? "bg-amber-500 text-slate-900"
-                              : isCompleted
-                              ? "bg-emerald-500 text-white"
-                              : "bg-gray-200 text-gray-500"
-                          }`}
-                        >
-                          {isCompleted ? <FaCheck size={14} /> : <Icon size={16} />}
+                        <div className="text-xl flex justify-center mb-1.5">
+                          {step.icon}
                         </div>
-                        <span
-                          className={`text-sm font-semibold ${
-                            isActiveOrDone ? "text-slate-900" : "text-gray-500"
-                          }`}
-                        >
+                        <p className="text-xs font-semibold leading-tight">
                           {step.label}
-                        </span>
-                        <span className="text-xs text-gray-500 mt-0.5">
-                          {isCurrent
-                            ? "In Progress"
-                            : isCompleted
-                            ? "Completed"
-                            : "Upcoming"}
-                        </span>
+                        </p>
                       </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Order Details */}
-              <div className="px-6 sm:px-8 py-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
-                    Outfit & Schedule
-                  </h3>
-                  <div className="bg-gray-50 rounded-xl p-4 space-y-3 text-sm">
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Customer Name</span>
-                      <span className="font-semibold text-slate-900 text-right">
-                        {customerName}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Dress Type</span>
-                      <span className="font-semibold text-slate-900 text-right">
-                        {order.dressType || "—"}
-                      </span>
-                    </div>
-                    {order.workType && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-gray-500">Work / Pattern</span>
-                        <span className="font-semibold text-slate-900 text-right">
-                          {order.workType}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Order Date</span>
-                      <span className="font-medium text-slate-900 text-right">
-                        {formatDate(order.orderDate || order.createdAt)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Expected Delivery</span>
-                      <span className="font-semibold text-amber-600 text-right">
-                        {formatDate(order.deliveryDate)}
-                      </span>
-                    </div>
-                  </div>
+              {/* Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#FDFBF7] p-5 rounded-2xl border border-[#EEDFD6] text-sm">
+                <div>
+                  <span className="text-[#7A6671] block text-xs">Outfit</span>
+                  <span className="font-semibold text-[#241B20]">
+                    {order.dressType}
+                    {order.workType ? ` — ${order.workType}` : ""}
+                  </span>
                 </div>
-
-                {/* Payment Summary */}
-                <div className="space-y-4">
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+                <div>
+                  <span className="text-[#7A6671] block text-xs">
+                    Expected Delivery
+                  </span>
+                  <span className="font-semibold text-[#241B20]">
+                    {order.deliveryDate
+                      ? new Date(order.deliveryDate).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "To be confirmed"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#7A6671] block text-xs">Order Date</span>
+                  <span className="font-medium text-[#3B2C33]">
+                    {order.orderDate
+                      ? new Date(order.orderDate).toLocaleDateString("en-IN")
+                      : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#7A6671] block text-xs">
                     Payment Summary
-                  </h3>
-                  <div className="bg-gray-50 rounded-xl p-4 space-y-3 text-sm">
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Total Amount</span>
-                      <span className="font-semibold text-slate-900">
-                        {formatCurrency(price)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <span className="text-gray-500">Advance Paid</span>
-                      <span className="font-semibold text-emerald-600">
-                        {formatCurrency(advance)}
-                      </span>
-                    </div>
-                    <div className="border-t border-gray-200 pt-3 flex justify-between gap-4 text-base">
-                      <span className="font-semibold text-slate-900">Balance Due</span>
-                      <span
-                        className={`font-bold ${
-                          balance > 0 ? "text-amber-600" : "text-emerald-600"
-                        }`}
-                      >
-                        {formatCurrency(balance)}
-                      </span>
-                    </div>
-                  </div>
+                  </span>
+                  <span className="font-medium text-[#3B2C33]">
+                    Total: ₹{order.price} · Paid: ₹{order.advance || 0} ·{" "}
+                    <span className="font-bold text-[#6B1D3A]">
+                      Balance: ₹
+                      {order.balance ?? order.price - (order.advance || 0)}
+                    </span>
+                  </span>
                 </div>
               </div>
+
+              {whatsappClean && (
+                <div className="text-center pt-2">
+                  <a
+                    href={`https://wa.me/${whatsappClean}?text=${encodeURIComponent(
+                      `Hello! I am checking on my order ${order.orderId} (${order.dressType}).`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white rounded-full text-sm font-semibold hover:bg-emerald-700 transition-all shadow-sm"
+                  >
+                    <FaWhatsapp size={16} /> Message Boutique on WhatsApp
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </div>

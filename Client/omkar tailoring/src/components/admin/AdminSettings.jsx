@@ -3,6 +3,10 @@ import toast from "react-hot-toast";
 import api from "../../api/axios";
 import { FaSave, FaStore, FaMapMarkerAlt } from "react-icons/fa";
 
+const PHONE_REGEX = /^[6-9]\d{9}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HTTP_URL_REGEX = /^https?:\/\/.+/i;
+
 const INITIAL_SETTINGS = {
   shopName: "",
   tagline: "",
@@ -16,6 +20,7 @@ const INITIAL_SETTINGS = {
 
 const AdminSettings = () => {
   const [form, setForm] = useState(INITIAL_SETTINGS);
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +41,9 @@ const AdminSettings = () => {
           mapEmbedUrl: data.mapEmbedUrl || "",
         });
       } catch (error) {
+        if (import.meta.env.DEV) {
+          console.error("Failed to load shop settings:", error);
+        }
         toast.error("Failed to load shop settings");
       } finally {
         setLoading(false);
@@ -47,15 +55,58 @@ const AdminSettings = () => {
 
   const handleChange = (field) => (e) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: "" }));
+    }
+  };
+
+  const validateForm = () => {
+    const nextErrors = {};
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    const whatsapp = form.whatsapp.trim();
+    const mapEmbedUrl = form.mapEmbedUrl.trim();
+
+    if (phone && !PHONE_REGEX.test(phone)) {
+      nextErrors.phone = "Enter a valid 10-digit mobile number";
+    }
+    if (whatsapp && !PHONE_REGEX.test(whatsapp)) {
+      nextErrors.whatsapp = "Enter a valid 10-digit WhatsApp number";
+    }
+    if (email && !EMAIL_REGEX.test(email)) {
+      nextErrors.email = "Enter a valid email address";
+    }
+    if (mapEmbedUrl && !HTTP_URL_REGEX.test(mapEmbedUrl)) {
+      nextErrors.mapEmbedUrl = "Map Embed URL must start with https:// or http://";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0 ? null : Object.values(nextErrors)[0];
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const firstError = validateForm();
+    if (firstError) {
+      toast.error(firstError);
+      return;
+    }
+
     try {
       setSaving(true);
-      await api.put("/api/settings", form);
+      await api.put("/api/settings", {
+        ...form,
+        phone: form.phone.trim(),
+        whatsapp: form.whatsapp.trim(),
+        email: form.email.trim(),
+        mapEmbedUrl: form.mapEmbedUrl.trim(),
+      });
       toast.success("Shop settings saved!");
     } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error("Failed to save settings:", error);
+      }
       toast.error(error.response?.data?.message || "Failed to save settings");
     } finally {
       setSaving(false);
@@ -123,9 +174,13 @@ const AdminSettings = () => {
               type="tel"
               value={form.phone}
               onChange={handleChange("phone")}
-              placeholder="e.g. +91 98765 43210"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              placeholder="e.g. 9876543210"
+              maxLength={10}
+              className={`w-full px-4 py-2.5 rounded-lg border ${errors.phone ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 outline-none`}
             />
+            {errors.phone && (
+              <p className="text-red-500 text-xs mt-1">{errors.phone}</p>
+            )}
           </div>
 
           <div>
@@ -136,9 +191,13 @@ const AdminSettings = () => {
               type="tel"
               value={form.whatsapp}
               onChange={handleChange("whatsapp")}
-              placeholder="e.g. 919876543210"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              placeholder="e.g. 9876543210"
+              maxLength={10}
+              className={`w-full px-4 py-2.5 rounded-lg border ${errors.whatsapp ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 outline-none`}
             />
+            {errors.whatsapp && (
+              <p className="text-red-500 text-xs mt-1">{errors.whatsapp}</p>
+            )}
           </div>
 
           <div>
@@ -150,8 +209,11 @@ const AdminSettings = () => {
               value={form.email}
               onChange={handleChange("email")}
               placeholder="e.g. contact@omkartailors.com"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              className={`w-full px-4 py-2.5 rounded-lg border ${errors.email ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 outline-none`}
             />
+            {errors.email && (
+              <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+            )}
           </div>
 
           <div>
@@ -191,8 +253,11 @@ const AdminSettings = () => {
             value={form.mapEmbedUrl}
             onChange={handleChange("mapEmbedUrl")}
             placeholder="https://www.google.com/maps/embed?pb=..."
-            className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none text-sm"
+            className={`w-full px-4 py-2.5 rounded-lg border ${errors.mapEmbedUrl ? "border-red-500" : "border-gray-300"} focus:ring-2 focus:ring-amber-400 outline-none text-sm`}
           />
+          {errors.mapEmbedUrl && (
+            <p className="text-red-500 text-xs mt-1">{errors.mapEmbedUrl}</p>
+          )}
           <p className="mt-1.5 text-xs text-gray-500">
             Tip: Open Google Maps &rarr; Share &rarr; Embed a map &rarr; Copy HTML, then paste only the URL inside{" "}
             <code className="bg-gray-100 px-1 py-0.5 rounded">src="..."</code>.

@@ -19,7 +19,20 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && window.location.pathname.startsWith("/admin") && window.location.pathname !== "/admin/login") {
+    if (import.meta.env.DEV) {
+      console.error("[API Error]", {
+        status: error.response?.status,
+        url: error.config?.url,
+        method: error.config?.method?.toUpperCase(),
+        error: error.response?.data || error.message,
+      });
+    }
+
+    if (
+      error.response?.status === 401 &&
+      window.location.pathname.startsWith("/admin") &&
+      window.location.pathname !== "/admin/login"
+    ) {
       localStorage.removeItem("token");
       localStorage.removeItem("admin");
       window.location.href = "/admin/login";
