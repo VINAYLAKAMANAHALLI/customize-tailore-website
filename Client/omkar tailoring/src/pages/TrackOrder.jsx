@@ -9,6 +9,7 @@ import {
   FaPalette,
   FaPencilRuler,
   FaStar,
+  FaFilePdf,
 } from "react-icons/fa";
 import { GiScissors, GiSewingMachine, GiDress } from "react-icons/gi";
 import { useSettings } from "../context/SettingsContext";
@@ -94,6 +95,111 @@ const TrackOrder = () => {
         steps.findIndex((s) => s.key === order.status)
       )
     : 0;
+
+  const escapeHtml = (val = "") =>
+    String(val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const handleDownloadBillPdf = () => {
+    if (!order) return;
+    const printWin = window.open("", "_blank", "width=580,height=800");
+    if (!printWin) {
+      setError("Please allow popups to download or print your bill PDF.");
+      return;
+    }
+
+    const total = Number(order.price) || 0;
+    const paid = Number(order.advance) || 0;
+    const balance =
+      order.balance !== undefined && order.balance !== null
+        ? Number(order.balance)
+        : Math.max(0, total - paid);
+    const orderDateStr =
+      order.orderDate || order.createdAt
+        ? new Date(order.orderDate || order.createdAt).toLocaleDateString("en-IN")
+        : "—";
+    const deliveryDateStr = order.deliveryDate
+      ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
+      : "To be confirmed";
+
+    const itemRows = isEmbroidery
+      ? `
+        <tr><td>Work Category</td><td><strong>${escapeHtml(order.dressType || "Aari / Embroidery")}</strong></td></tr>
+        <tr><td>Design Number</td><td><strong>${escapeHtml(order.designNumber || "—")}</strong></td></tr>
+        <tr><td>Size (W × H)</td><td>${escapeHtml(order.width ?? "—")}" × ${escapeHtml(order.height ?? "—")}"</td></tr>
+        <tr><td>Blouse / Saree Color</td><td>${escapeHtml(order.blouseColor || "—")} / ${escapeHtml(order.sareeColor || "—")}</td></tr>
+        <tr><td>Thread Combination</td><td>${escapeHtml(order.threadCombination || "Standard Matching")}</td></tr>
+      `
+      : `
+        <tr><td>Outfit</td><td><strong>${escapeHtml(order.dressType || "Custom Stitching")}</strong></td></tr>
+        ${order.workType ? `<tr><td>Work Type</td><td>${escapeHtml(order.workType)}</td></tr>` : ""}
+      `;
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Bill - ${escapeHtml(displayId)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1f2937; margin: 0; padding: 24px; background: #fff; }
+    .card { max-width: 520px; margin: 0 auto; border: 1.5px solid #e5d5d8; border-radius: 14px; padding: 24px; }
+    .header { text-align: center; border-bottom: 1.5px dashed #d6b4bc; padding-bottom: 14px; margin-bottom: 16px; }
+    .shop { font-size: 22px; font-weight: 700; color: #6b1d3a; margin: 0; }
+    .sub { font-size: 12px; color: #6b7280; margin: 4px 0 0; }
+    .id-bar { display: flex; justify-content: space-between; align-items: center; background: #fdf5f7; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; }
+    .id-val { font-family: monospace; font-size: 16px; font-weight: 700; color: #6b1d3a; }
+    .status { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fde8ef; color: #6b1d3a; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
+    td { padding: 7px 4px; border-bottom: 1px solid #f3f4f6; }
+    td:first-child { color: #6b7280; width: 42%; }
+    .bill-box { background: #faf8f5; border: 1px solid #eadfd2; border-radius: 10px; padding: 12px 14px; }
+    .bill-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+    .bill-total { border-top: 1px solid #e5d5d8; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; color: ${balance > 0 ? "#b91c1c" : "#047857"}; }
+    .footer { text-align: center; font-size: 11px; color: #6b7280; margin-top: 16px; }
+    @media print { body { padding: 0; } .card { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1 class="shop">${escapeHtml(settings.shopName || "Omkar Ladies Tailors")}</h1>
+      <p class="sub">${escapeHtml(settings.address || "Madihal, Near Gayakwad Hall, Dharwad")}</p>
+      ${settings.phone ? `<p class="sub">Phone: ${escapeHtml(settings.phone)}</p>` : ""}
+    </div>
+    <div class="id-bar">
+      <div>
+        <div style="font-size:10px;color:#6b7280;text-transform:uppercase;">${isEmbroidery ? "Tracking ID" : "Order ID"}</div>
+        <div class="id-val">${escapeHtml(displayId)}</div>
+      </div>
+      <span class="status">${escapeHtml(order.status)}</span>
+    </div>
+    <table>
+      <tr><td>Customer Name</td><td><strong>${escapeHtml(order.customerName)}</strong></td></tr>
+      <tr><td>Order Date</td><td>${escapeHtml(orderDateStr)}</td></tr>
+      <tr><td>Expected Delivery</td><td><strong>${escapeHtml(deliveryDateStr)}</strong></td></tr>
+      ${itemRows}
+    </table>
+    <div class="bill-box">
+      <div class="bill-row"><span>Total Amount</span><span>₹${total.toLocaleString("en-IN")}</span></div>
+      <div class="bill-row"><span>Advance / Paid</span><span>₹${paid.toLocaleString("en-IN")}</span></div>
+      <div class="bill-row bill-total">
+        <span>${balance > 0 ? "Balance Due" : "Payment Status"}</span>
+        <span>${balance > 0 ? `₹${balance.toLocaleString("en-IN")}` : "PAID IN FULL"}</span>
+      </div>
+    </div>
+    <p class="footer">Thank you for choosing ${escapeHtml(settings.shopName || "Omkar Ladies Tailors")}!</p>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+  };
 
   return (
     <div className="bg-ivory min-h-screen">
@@ -285,8 +391,15 @@ const TrackOrder = () => {
                 </div>
               </div>
 
-              {whatsappClean && (
-                <div className="text-center pt-2">
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadBillPdf}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 btn-primary text-sm shadow-sm"
+                >
+                  <FaFilePdf size={15} /> Download / Print Bill PDF
+                </button>
+                {whatsappClean && (
                   <a
                     href={`https://wa.me/${whatsappClean}?text=${encodeURIComponent(
                       isEmbroidery
@@ -299,8 +412,8 @@ const TrackOrder = () => {
                   >
                     <FaWhatsapp size={16} /> Message Boutique on WhatsApp
                   </a>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           )}
         </div>

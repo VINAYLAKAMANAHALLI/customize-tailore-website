@@ -2,9 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { adminApis } from "../../api/apiService";
 import { exportToCsv } from "../../utils/validators";
+import {
+  formatCreatedDateTime,
+  getDeliveryMeta,
+  getRowHighlightClass,
+} from "../../utils/orderHelpers";
 import Pagination from "../common/Pagination";
 import SkeletonLoader from "../common/SkeletonLoader";
 import OrderCreatedModal from "./OrderCreatedModal";
+import PaymentSettlementModal from "./PaymentSettlementModal";
 import {
   FaPlus,
   FaTrash,
@@ -17,6 +23,7 @@ import {
   FaDownload,
   FaMagic,
   FaPalette,
+  FaCheckCircle,
 } from "react-icons/fa";
 
 const WORK_TYPES = ["Aari Work", "Embroidery"];
@@ -111,6 +118,7 @@ const AdminEmbroidery = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [createdOrderModal, setCreatedOrderModal] = useState(null);
+  const [settlementModal, setSettlementModal] = useState(null);
   const [autoWhatsApp, setAutoWhatsApp] = useState(
     () => localStorage.getItem("omkar_auto_wa_create") === "true"
   );
@@ -143,7 +151,7 @@ const AdminEmbroidery = () => {
       const res = await adminApis.getAllEmbroidery({
         page,
         limit,
-        workType: workTypeFilter !== "All" ? workTypeFilter : undefined,
+        workCategory: workTypeFilter !== "All" ? workTypeFilter : undefined,
         status: statusFilter !== "All" ? statusFilter : undefined,
         search: debouncedSearch || undefined,
       });
@@ -265,8 +273,12 @@ const AdminEmbroidery = () => {
       return;
     }
 
-    if (!form.blouseColor.trim()) {
-      toast.error("Blouse color is required");
+    if (form.blouseColor.trim().length < 2) {
+      toast.error("Blouse color must be at least 2 characters");
+      return;
+    }
+    if (form.sareeColor.trim().length < 2) {
+      toast.error("Saree color must be at least 2 characters");
       return;
     }
     if (!isPriceValid) {
@@ -283,7 +295,7 @@ const AdminEmbroidery = () => {
     }
 
     const payload = {
-      workType: form.workType,
+      workCategory: form.workType,
       designNumber: designTrimmed,
       width: widthNum,
       height: heightNum,
@@ -339,9 +351,19 @@ const AdminEmbroidery = () => {
   };
 
   const handleStatusChange = async (id, status) => {
+    const targetItem = items.find((item) => item._id === id);
+    if (status === "Delivered" && targetItem) {
+      const currentBalance =
+        targetItem.balance ??
+        (Number(targetItem.price) || 0) - (Number(targetItem.advance) || 0);
+      if (currentBalance > 0) {
+        setSettlementModal({ order: targetItem, markDelivered: true });
+        return;
+      }
+    }
+
     try {
       await adminApis.updateEmbroideryStatus(id, status);
-      const targetItem = items.find((item) => item._id === id);
       setItems((prev) =>
         prev.map((item) => (item._id === id ? { ...item, status } : item))
       );
@@ -375,9 +397,71 @@ const AdminEmbroidery = () => {
     }
   };
 
+  const handleSettlementConfirm = async ({
+    order,
+    newAdvance,
+    paidToday,
+    newStatus,
+    paymentMode,
+  }) => {
+    try {
+      const payload = {
+        advance: newAdvance,
+        status: newStatus,
+      };
+      if (paidToday > 0 && paymentMode) {
+        const stamp = new Date().toLocaleDateString("en-IN");
+        const entry = `[Paid ₹${paidToday} via ${paymentMode} on ${stamp}]`;
+        payload.notes = order.notes ? `${order.notes} | ${entry}` : entry;
+      }
+
+      const res = await adminApis.updateEmbroidery(order._id, payload);
+      const updated = res.data?.order || {
+        ...order,
+        advance: newAdvance,
+        balance: (Number(order.price) || 0) - newAdvance,
+        status: newStatus,
+        ...(payload.notes ? { notes: payload.notes } : {}),
+      };
+      const mergedItem = { ...order, ...updated, customer: order.customer };
+
+      setItems((prev) =>
+        prev.map((item) => (item._id === order._id ? mergedItem : item))
+      );
+      setSettlementModal(null);
+
+      if (paidToday > 0) {
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium">
+                Payment ₹{paidToday} saved! Send updated bill?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  handleWhatsAppShare(mergedItem);
+                }}
+                className="px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 shrink-0"
+              >
+                WhatsApp
+              </button>
+            </div>
+          ),
+          { duration: 6000 }
+        );
+      } else {
+        toast.success("Order marked Delivered (balance still pending)");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update payment");
+    }
+  };
+
   const handleEdit = (item) => {
     setForm({
-      workType: item.workType || "Aari Work",
+      workType: item.workCategory || item.workType || "Aari Work",
       customer: item.customer?._id || "",
       designNumber: item.designNumber || "",
       width: String(item.width ?? "10"),
@@ -425,10 +509,10 @@ const AdminEmbroidery = () => {
     )}`;
 
     return [
-      `*Omkar Ladies Tailoring — ${item.workType || "Embroidery"} Invoice*`,
+      `*Omkar Ladies Tailoring — ${item.workCategory || item.workType || "Embroidery"} Invoice*`,
       `Hello ${item.customer?.name || "Customer"},`,
       `Tracking ID: ${trackingId}`,
-      `Work Type: ${item.workType || "Aari Work"}`,
+      `Work Type: ${item.workCategory || item.workType || "Aari Work"}`,
       `Design No.: ${item.designNumber || "—"}`,
       `Size (W × H): ${item.width ?? "—"}" × ${item.height ?? "—"}"`,
       `Blouse Color: ${item.blouseColor || "—"}`,
@@ -515,7 +599,7 @@ const AdminEmbroidery = () => {
   <div class="header">
     <h1>Omkar Ladies Tailoring</h1>
     <p>Embroidery &amp; Aari Work Invoice</p>
-    <div class="badge">${escapeHtml(item.workType || "Aari Work")}</div>
+    <div class="badge">${escapeHtml(item.workCategory || item.workType || "Aari Work")}</div>
   </div>
 
   <div class="section">
@@ -580,7 +664,7 @@ const AdminEmbroidery = () => {
 
     const rows = items.map((item) => ({
       trackingId: item.trackingId || item.orderId || "",
-      workType: item.workType || "",
+      workType: item.workCategory || item.workType || "",
       designNumber: item.designNumber || "",
       customerName: item.customer?.name || "Walk-in",
       customerPhone: item.customer?.phone || "",
@@ -1141,13 +1225,25 @@ const AdminEmbroidery = () => {
                   const balance =
                     item.balance ?? item.price - (item.advance || 0);
                   const trackingId = item.trackingId || item.orderId || "—";
+                  const deliveryMeta = getDeliveryMeta(
+                    item.deliveryDate,
+                    item.status
+                  );
+                  const rowHighlight = getRowHighlightClass(
+                    item.status,
+                    balance,
+                    deliveryMeta
+                  );
                   return (
-                    <tr key={item._id} className="hover:bg-gray-50/60">
+                    <tr key={item._id} className={`transition-colors ${rowHighlight}`}>
                       <td className="px-4 py-3 text-gray-500 font-medium">
                         {(page - 1) * limit + index + 1}
                       </td>
                       <td className="px-4 py-3 font-mono font-semibold text-slate-900 whitespace-nowrap">
-                        {trackingId}
+                        <div>{trackingId}</div>
+                        <div className="font-sans text-[11px] text-gray-400 font-normal mt-0.5">
+                          {formatCreatedDateTime(item.createdAt || item.orderDate)}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900">
@@ -1162,12 +1258,12 @@ const AdminEmbroidery = () => {
                       <td className="px-4 py-3">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold mb-1 ${
-                            item.workType === "Aari Work"
+                            (item.workCategory || item.workType) === "Aari Work"
                               ? "bg-amber-100 text-amber-800"
                               : "bg-pink-100 text-pink-800"
                           }`}
                         >
-                          {item.workType || "Aari Work"}
+                          {item.workCategory || item.workType || "Aari Work"}
                         </span>
                         <div className="font-mono text-xs font-semibold text-slate-800">
                           Design: {item.designNumber || "—"}
@@ -1204,20 +1300,38 @@ const AdminEmbroidery = () => {
                         <div className="text-xs text-gray-500">
                           Adv: ₹{item.advance || 0}
                         </div>
-                        <div
-                          className={`text-xs font-semibold ${
-                            balance > 0 ? "text-red-600" : "text-emerald-600"
-                          }`}
-                        >
-                          Bal: ₹{balance}
-                        </div>
+                        {balance > 0 ? (
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-xs font-semibold text-red-600">
+                              Bal: ₹{balance}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSettlementModal({ order: item, markDelivered: false })
+                              }
+                              className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-semibold hover:bg-emerald-100"
+                            >
+                              Collect
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="inline-block mt-0.5 px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-semibold">
+                            Paid
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600">
-                        {item.deliveryDate
-                          ? new Date(item.deliveryDate).toLocaleDateString(
-                              "en-IN"
-                            )
-                          : "—"}
+                        <div className="font-medium text-slate-700">
+                          {deliveryMeta.dateStr}
+                        </div>
+                        {deliveryMeta.badgeText && (
+                          <span
+                            className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${deliveryMeta.badgeClass}`}
+                          >
+                            {deliveryMeta.badgeText}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <select
@@ -1239,6 +1353,18 @@ const AdminEmbroidery = () => {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
+                          {item.status !== "Delivered" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleStatusChange(item._id, "Delivered")
+                              }
+                              title="Mark Delivered & Settle Payment"
+                              className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"
+                            >
+                              <FaCheckCircle size={13} />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handlePrintInvoice(item)}
@@ -1299,6 +1425,15 @@ const AdminEmbroidery = () => {
         onPageChange={setPage}
         onLimitChange={handleLimitChange}
       />
+      {/* Delivery & Payment Settlement Modal */}
+      <PaymentSettlementModal
+        order={settlementModal?.order}
+        isEmbroidery={true}
+        markDelivered={Boolean(settlementModal?.markDelivered)}
+        onConfirm={handleSettlementConfirm}
+        onClose={() => setSettlementModal(null)}
+      />
+
       {/* Embroidery Order Created Confirmation & Auto-Dispatch Modal */}
       <OrderCreatedModal
         order={createdOrderModal}

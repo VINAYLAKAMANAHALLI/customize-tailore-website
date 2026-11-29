@@ -2,9 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { adminApis } from "../../api/apiService";
 import { cleanPhone, isValidPhone, exportToCsv } from "../../utils/validators";
+import {
+  formatCreatedDateTime,
+  getDeliveryMeta,
+  getRowHighlightClass,
+} from "../../utils/orderHelpers";
 import Pagination from "../common/Pagination";
 import SkeletonLoader from "../common/SkeletonLoader";
 import OrderCreatedModal from "./OrderCreatedModal";
+import PaymentSettlementModal from "./PaymentSettlementModal";
 import {
   FaPlus,
   FaTrash,
@@ -18,6 +24,7 @@ import {
   FaRulerCombined,
   FaUserPlus,
   FaCalendarDay,
+  FaCheckCircle,
 } from "react-icons/fa";
 
 const STATUSES = ["Pending", "Cutting", "Stitching", "Ready", "Delivered"];
@@ -166,6 +173,7 @@ const AdminOrders = () => {
   const [editingId, setEditingId] = useState(null);
   const [showSnapshotEditor, setShowSnapshotEditor] = useState(false);
   const [createdOrderModal, setCreatedOrderModal] = useState(null);
+  const [settlementModal, setSettlementModal] = useState(null);
   const [autoWhatsApp, setAutoWhatsApp] = useState(
     () => localStorage.getItem("omkar_auto_wa_create") === "true"
   );
@@ -429,9 +437,19 @@ const AdminOrders = () => {
   };
 
   const handleStatusChange = async (id, status) => {
+    const targetOrder = orders.find((o) => o._id === id);
+    if (status === "Delivered" && targetOrder) {
+      const currentBalance =
+        targetOrder.balance ??
+        (Number(targetOrder.price) || 0) - (Number(targetOrder.advance) || 0);
+      if (currentBalance > 0) {
+        setSettlementModal({ order: targetOrder, markDelivered: true });
+        return;
+      }
+    }
+
     try {
       await adminApis.updateOrderStatus(id, status);
-      const targetOrder = orders.find((o) => o._id === id);
       setOrders((prev) =>
         prev.map((o) => (o._id === id ? { ...o, status } : o))
       );
@@ -462,6 +480,68 @@ const AdminOrders = () => {
       }
     } catch (error) {
       toast.error("Failed to update status");
+    }
+  };
+
+  const handleSettlementConfirm = async ({
+    order,
+    newAdvance,
+    paidToday,
+    newStatus,
+    paymentMode,
+  }) => {
+    try {
+      const payload = {
+        advance: newAdvance,
+        status: newStatus,
+      };
+      if (paidToday > 0 && paymentMode) {
+        const stamp = new Date().toLocaleDateString("en-IN");
+        const entry = `[Paid ₹${paidToday} via ${paymentMode} on ${stamp}]`;
+        payload.notes = order.notes ? `${order.notes} | ${entry}` : entry;
+      }
+
+      const res = await adminApis.updateOrder(order._id, payload);
+      const updated = res.data?.order || {
+        ...order,
+        advance: newAdvance,
+        balance: (Number(order.price) || 0) - newAdvance,
+        status: newStatus,
+        ...(payload.notes ? { notes: payload.notes } : {}),
+      };
+      const mergedOrder = { ...order, ...updated, customer: order.customer };
+
+      setOrders((prev) =>
+        prev.map((o) => (o._id === order._id ? mergedOrder : o))
+      );
+      setSettlementModal(null);
+
+      if (paidToday > 0) {
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium">
+                Payment ₹{paidToday} saved! Send updated bill?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  handleWhatsAppShare(mergedOrder);
+                }}
+                className="px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 shrink-0"
+              >
+                WhatsApp
+              </button>
+            </div>
+          ),
+          { duration: 6000 }
+        );
+      } else {
+        toast.success("Order marked Delivered (balance still pending)");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update payment");
     }
   };
 
@@ -918,6 +998,9 @@ const AdminOrders = () => {
             </div>
 
             <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                Advance Paid (₹)
+              </label>
               <input
                 type="number"
                 min="0"
@@ -940,16 +1023,34 @@ const AdminOrders = () => {
                   Advance cannot exceed total price
                 </p>
               )}
+              {isPriceValid && isAdvanceValid && !isAdvanceOverPrice && (
+                <p className="text-xs text-slate-600 mt-1">
+                  Balance Due:{" "}
+                  <strong className={liveBalance > 0 ? "text-red-600" : "text-emerald-700"}>
+                    ₹{liveBalance.toLocaleString("en-IN")}
+                  </strong>
+                </p>
+              )}
             </div>
 
-            <input
-              type="date"
-              value={form.deliveryDate}
-              onChange={(e) =>
-                setForm({ ...form, deliveryDate: e.target.value })
-              }
-              className="px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
-            />
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                Delivery Date
+              </label>
+              <input
+                type="date"
+                value={form.deliveryDate}
+                onChange={(e) =>
+                  setForm({ ...form, deliveryDate: e.target.value })
+                }
+                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-amber-400 outline-none"
+              />
+              {form.deliveryDate && (
+                <p className="text-xs text-slate-500 mt-1">
+                  {getDeliveryMeta(form.deliveryDate, form.status).badgeText}
+                </p>
+              )}
+            </div>
 
             <input
               type="text"
@@ -1466,13 +1567,28 @@ const AdminOrders = () => {
               <tbody className="divide-y divide-gray-100 text-sm">
                 {visibleOrders.map((order, index) => {
                   const slNo = (page - 1) * limit + index + 1;
+                  const balance =
+                    order.balance ??
+                    (Number(order.price) || 0) - (Number(order.advance) || 0);
+                  const deliveryMeta = getDeliveryMeta(
+                    order.deliveryDate,
+                    order.status
+                  );
+                  const rowHighlight = getRowHighlightClass(
+                    order.status,
+                    balance,
+                    deliveryMeta
+                  );
                   return (
-                    <tr key={order._id} className="hover:bg-gray-50">
+                    <tr key={order._id} className={`transition-colors ${rowHighlight}`}>
                       <td className="py-3 px-4 text-gray-500 font-medium">
                         {slNo}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-amber-600 font-semibold">
                         <div>{order.orderId}</div>
+                        <div className="font-sans text-[11px] text-gray-400 font-normal mt-0.5">
+                          {formatCreatedDateTime(order.createdAt || order.orderDate)}
+                        </div>
                         {order.isUrgent && (
                           <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold uppercase">
                             Urgent
@@ -1552,13 +1668,39 @@ const AdminOrders = () => {
                           Adv: ₹{order.advance || 0}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-semibold text-red-600">
-                        ₹{order.balance ?? order.price - (order.advance || 0)}
+                      <td className="py-3 px-4">
+                        {balance > 0 ? (
+                          <div className="space-y-1">
+                            <div className="font-semibold text-red-600">
+                              ₹{balance}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSettlementModal({ order, markDelivered: false })
+                              }
+                              className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[11px] font-semibold hover:bg-emerald-100"
+                            >
+                              Collect
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold">
+                            Paid
+                          </span>
+                        )}
                       </td>
-                      <td className="py-3 px-4 text-xs text-gray-600">
-                        {order.deliveryDate
-                          ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
-                          : "—"}
+                      <td className="py-3 px-4 text-xs text-gray-600 whitespace-nowrap">
+                        <div className="font-medium text-slate-700">
+                          {deliveryMeta.dateStr}
+                        </div>
+                        {deliveryMeta.badgeText && (
+                          <span
+                            className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${deliveryMeta.badgeClass}`}
+                          >
+                            {deliveryMeta.badgeText}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <select
@@ -1578,6 +1720,16 @@ const AdminOrders = () => {
                         </select>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
+                        {order.status !== "Delivered" && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusChange(order._id, "Delivered")}
+                            className="text-emerald-600 hover:text-emerald-800"
+                            title="Mark Delivered & Settle Payment"
+                          >
+                            <FaCheckCircle className="inline" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handlePrintSlip(order)}
@@ -1714,6 +1866,15 @@ const AdminOrders = () => {
           </div>
         </div>
       )}
+      {/* Delivery & Payment Settlement Modal */}
+      <PaymentSettlementModal
+        order={settlementModal?.order}
+        isEmbroidery={false}
+        markDelivered={Boolean(settlementModal?.markDelivered)}
+        onConfirm={handleSettlementConfirm}
+        onClose={() => setSettlementModal(null)}
+      />
+
       {/* Order Created Confirmation & Auto-Dispatch Modal */}
       <OrderCreatedModal
         order={createdOrderModal}
