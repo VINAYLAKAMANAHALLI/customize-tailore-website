@@ -129,9 +129,11 @@ const Contact = () => {
     },
   ];
 
-  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    settings.address || "Omkar Ladies Tailors"
-  )}`;
+  const SHOP_COORDS = "15.469790,75.020791";
+  const mapEmbedUrl =
+    settings.mapEmbedUrl ||
+    `https://maps.google.com/maps?q=${SHOP_COORDS}&z=16&output=embed`;
+  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${SHOP_COORDS}`;
 
   return (
     <div className="bg-ivory min-h-screen">
@@ -282,32 +284,30 @@ const Contact = () => {
               </div>
 
               <div className="rounded-3xl overflow-hidden border border-border-theme bg-white shadow-sm">
-                {settings.mapEmbedUrl ? (
-                  <iframe
-                    src={settings.mapEmbedUrl}
-                    title="Shop Location"
-                    className="w-full h-72 border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                ) : (
-                  <div className="bg-blush h-64 flex items-center justify-center p-6 text-center">
-                    <div>
-                      <FaMapMarkerAlt className="text-4xl text-primary mx-auto mb-3" />
-                      <p className="text-sm text-body font-medium mb-3">
-                        {settings.address}
-                      </p>
-                      <a
-                        href={mapsSearchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 btn-primary text-xs"
-                      >
-                        <FaDirections /> Open in Google Maps
-                      </a>
-                    </div>
+                <iframe
+                  src={mapEmbedUrl}
+                  title="Omkar Ladies Tailors Location"
+                  className="w-full h-72 border-0"
+                  loading="lazy"
+                  allowFullScreen
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+                <div className="p-4 bg-blush/50 border-t border-border-theme flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm text-body">
+                    <FaMapMarkerAlt className="text-primary mt-0.5 shrink-0" />
+                    <span className="font-medium">
+                      {settings.address || "Madihal, Near Gayakwad Hall, Ashok Nivas, Dharwad"}
+                    </span>
                   </div>
-                )}
+                  <a
+                    href={mapsSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 btn-primary text-xs shrink-0"
+                  >
+                    <FaDirections /> Get Directions
+                  </a>
+                </div>
               </div>
             </div>
           </div>

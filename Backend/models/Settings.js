@@ -34,6 +34,16 @@ const settingsSchema = new mongoose.Schema(
       type: String,
       default: "Mon - Sat: 10:00 AM - 8:00 PM",
     },
+    monthlyRevenueTarget: {
+      type: Number,
+      default: 75000,
+      min: 0,
+    },
+    monthlyOrdersTarget: {
+      type: Number,
+      default: 50,
+      min: 0,
+    },
   },
   { timestamps: true }
 );

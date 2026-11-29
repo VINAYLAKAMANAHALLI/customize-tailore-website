@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   FaSearch,
   FaCheckCircle,
@@ -33,16 +34,16 @@ const EMBROIDERY_STEPS = [
 
 const TrackOrder = () => {
   const { settings } = useSettings();
-  const [orderId, setOrderId] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [orderId, setOrderId] = useState(() => searchParams.get("id") || "");
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const whatsappClean = (settings.whatsapp || settings.phone || "").replace(/\D/g, "");
 
-  const handleTrack = async (e) => {
-    e.preventDefault();
-    const trimmed = orderId.trim();
+  const fetchOrderStatus = useCallback(async (rawId) => {
+    const trimmed = String(rawId || "").trim();
     if (!trimmed) {
       setError(
         "Please enter your Order / Tracking ID (e.g. ORD-2026-001 or EMB-2026-001)"
@@ -64,6 +65,23 @@ const TrackOrder = () => {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const queryId = searchParams.get("id");
+    if (queryId && queryId.trim()) {
+      setOrderId(queryId.trim());
+      fetchOrderStatus(queryId);
+    }
+  }, [searchParams, fetchOrderStatus]);
+
+  const handleTrack = async (e) => {
+    e.preventDefault();
+    const trimmed = orderId.trim();
+    if (trimmed) {
+      setSearchParams({ id: trimmed }, { replace: true });
+    }
+    await fetchOrderStatus(trimmed);
   };
 
   const isEmbroidery = order?.orderType === "embroidery";

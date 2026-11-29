@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { adminApis } from "../../api/apiService";
-import { FaSave, FaStore, FaMapMarkerAlt } from "react-icons/fa";
+import { useSettings } from "../../context/SettingsContext";
+import { FaSave, FaStore, FaMapMarkerAlt, FaBullseye } from "react-icons/fa";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,9 +17,12 @@ const INITIAL_SETTINGS = {
   address: "",
   workingHours: "",
   mapEmbedUrl: "",
+  monthlyRevenueTarget: "75000",
+  monthlyOrdersTarget: "50",
 };
 
 const AdminSettings = () => {
+  const { refreshSettings } = useSettings();
   const [form, setForm] = useState(INITIAL_SETTINGS);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(true);
@@ -39,6 +43,14 @@ const AdminSettings = () => {
           address: data.address || "",
           workingHours: data.workingHours || "",
           mapEmbedUrl: data.mapEmbedUrl || "",
+          monthlyRevenueTarget:
+            data.monthlyRevenueTarget !== undefined
+              ? String(data.monthlyRevenueTarget)
+              : "75000",
+          monthlyOrdersTarget:
+            data.monthlyOrdersTarget !== undefined
+              ? String(data.monthlyOrdersTarget)
+              : "50",
         });
       } catch (error) {
         if (import.meta.env.DEV) {
@@ -79,6 +91,20 @@ const AdminSettings = () => {
     if (mapEmbedUrl && !HTTP_URL_REGEX.test(mapEmbedUrl)) {
       nextErrors.mapEmbedUrl = "Map Embed URL must start with https:// or http://";
     }
+    if (
+      form.monthlyRevenueTarget !== "" &&
+      (Number.isNaN(Number(form.monthlyRevenueTarget)) ||
+        Number(form.monthlyRevenueTarget) < 0)
+    ) {
+      nextErrors.monthlyRevenueTarget = "Revenue target must be 0 or more";
+    }
+    if (
+      form.monthlyOrdersTarget !== "" &&
+      (Number.isNaN(Number(form.monthlyOrdersTarget)) ||
+        Number(form.monthlyOrdersTarget) < 0)
+    ) {
+      nextErrors.monthlyOrdersTarget = "Orders target must be 0 or more";
+    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0 ? null : Object.values(nextErrors)[0];
@@ -101,7 +127,10 @@ const AdminSettings = () => {
         whatsapp: form.whatsapp.trim(),
         email: form.email.trim(),
         mapEmbedUrl: form.mapEmbedUrl.trim(),
+        monthlyRevenueTarget: Number(form.monthlyRevenueTarget || 0),
+        monthlyOrdersTarget: Number(form.monthlyOrdersTarget || 0),
       });
+      await refreshSettings();
       toast.success("Shop settings saved!");
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -262,6 +291,58 @@ const AdminSettings = () => {
             Tip: Open Google Maps &rarr; Share &rarr; Embed a map &rarr; Copy HTML, then paste only the URL inside{" "}
             <code className="bg-gray-100 px-1 py-0.5 rounded">src="..."</code>.
           </p>
+        </div>
+
+        {/* Monthly Goals & Targets */}
+        <div className="pt-4 border-t border-gray-200">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800 mb-3">
+            <FaBullseye className="text-amber-500" />
+            Monthly Goals &amp; Targets (Shown on Dashboard Overview)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Monthly Revenue Target (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="500"
+                value={form.monthlyRevenueTarget}
+                onChange={handleChange("monthlyRevenueTarget")}
+                placeholder="e.g. 75000"
+                className={`w-full px-4 py-2.5 rounded-lg border ${
+                  errors.monthlyRevenueTarget ? "border-red-500" : "border-gray-300"
+                } focus:ring-2 focus:ring-amber-400 outline-none`}
+              />
+              {errors.monthlyRevenueTarget && (
+                <p className="text-red-500 text-xs mt-1">
+                  {errors.monthlyRevenueTarget}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Monthly Orders Target
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.monthlyOrdersTarget}
+                onChange={handleChange("monthlyOrdersTarget")}
+                placeholder="e.g. 50"
+                className={`w-full px-4 py-2.5 rounded-lg border ${
+                  errors.monthlyOrdersTarget ? "border-red-500" : "border-gray-300"
+                } focus:ring-2 focus:ring-amber-400 outline-none`}
+              />
+              {errors.monthlyOrdersTarget && (
+                <p className="text-red-500 text-xs mt-1">
+                  {errors.monthlyOrdersTarget}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="pt-2">

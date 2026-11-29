@@ -4,6 +4,7 @@ import { adminApis } from "../../api/apiService";
 import { cleanPhone, isValidPhone, exportToCsv } from "../../utils/validators";
 import Pagination from "../common/Pagination";
 import SkeletonLoader from "../common/SkeletonLoader";
+import OrderCreatedModal from "./OrderCreatedModal";
 import {
   FaPlus,
   FaTrash,
@@ -164,6 +165,15 @@ const AdminOrders = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showSnapshotEditor, setShowSnapshotEditor] = useState(false);
+  const [createdOrderModal, setCreatedOrderModal] = useState(null);
+  const [autoWhatsApp, setAutoWhatsApp] = useState(
+    () => localStorage.getItem("omkar_auto_wa_create") === "true"
+  );
+
+  const handleToggleAutoWhatsApp = (checked) => {
+    setAutoWhatsApp(checked);
+    localStorage.setItem("omkar_auto_wa_create", String(checked));
+  };
 
   // Quick Add Customer inline modal state
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
@@ -390,8 +400,22 @@ const AdminOrders = () => {
         toast.success("Order updated");
         fetchOrders();
       } else {
-        await adminApis.createOrder(payload);
+        const res = await adminApis.createOrder(payload);
         toast.success("Order created");
+        const rawOrder = res.data?.order || res.data;
+        if (rawOrder) {
+          const matchedCustomer =
+            customers.find((c) => c._id === (rawOrder.customer?._id || rawOrder.customer)) ||
+            (typeof rawOrder.customer === "object" ? rawOrder.customer : null);
+          const enrichedOrder = {
+            ...rawOrder,
+            customer: matchedCustomer,
+          };
+          setCreatedOrderModal(enrichedOrder);
+          if (autoWhatsApp) {
+            handleWhatsAppShare(enrichedOrder);
+          }
+        }
         if (page !== 1) {
           setPage(1);
         } else {
@@ -407,10 +431,35 @@ const AdminOrders = () => {
   const handleStatusChange = async (id, status) => {
     try {
       await adminApis.updateOrderStatus(id, status);
-      toast.success(`Status updated to ${status}`);
+      const targetOrder = orders.find((o) => o._id === id);
       setOrders((prev) =>
         prev.map((o) => (o._id === id ? { ...o, status } : o))
       );
+      if (status === "Ready" && targetOrder) {
+        const updatedOrder = { ...targetOrder, status: "Ready" };
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium">
+                Marked Ready! Notify {updatedOrder.customer?.name || "customer"}?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  handleWhatsAppShare(updatedOrder);
+                }}
+                className="px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 shrink-0"
+              >
+                WhatsApp
+              </button>
+            </div>
+          ),
+          { duration: 6000 }
+        );
+      } else {
+        toast.success(`Status updated to ${status}`);
+      }
     } catch (error) {
       toast.error("Failed to update status");
     }
@@ -467,7 +516,11 @@ const AdminOrders = () => {
     const delivery = order.deliveryDate
       ? new Date(order.deliveryDate).toLocaleDateString("en-IN")
       : "To be confirmed";
-    const trackUrl = `${window.location.origin}/track-order`;
+    const trackUrl = `${window.location.origin}/track-order?id=${encodeURIComponent(
+      order.orderId || ""
+    )}`;
+    const price = Number(order.price) || 0;
+    const advance = Number(order.advance) || 0;
     const emb = order.embroideryDetails;
     const embLines = hasAnyEmbroidery(emb)
       ? [
@@ -480,15 +533,18 @@ const AdminOrders = () => {
       : [];
 
     return [
+      `*Omkar Ladies Tailors — Order Bill*`,
       `Hello ${order.customer?.name || "Customer"},`,
-      `Your tailoring order update:`,
       `Order ID: ${order.orderId}`,
       `Dress: ${order.dressType}${order.workType ? ` (${order.workType})` : ""}`,
       ...embLines,
       `Status: ${order.status}`,
       `Delivery Date: ${delivery}`,
+      `--- Bill Summary ---`,
+      `Total: ₹${price}`,
+      `Advance Paid: ₹${advance}`,
       `Balance Due: ₹${balance}`,
-      `Track your order anytime: ${trackUrl}`,
+      `Track your order live: ${trackUrl}`,
     ].join("\n");
   };
 
@@ -1658,6 +1714,17 @@ const AdminOrders = () => {
           </div>
         </div>
       )}
+      {/* Order Created Confirmation & Auto-Dispatch Modal */}
+      <OrderCreatedModal
+        order={createdOrderModal}
+        isEmbroidery={false}
+        autoWhatsApp={autoWhatsApp}
+        onToggleAutoWhatsApp={handleToggleAutoWhatsApp}
+        onWhatsApp={handleWhatsAppShare}
+        onPrint={handlePrintSlip}
+        onCopy={handleCopyTracking}
+        onClose={() => setCreatedOrderModal(null)}
+      />
     </div>
   );
 };

@@ -412,6 +412,20 @@ export const validateSettings = (body) => {
   ) {
     errors.push("Map embed URL must start with http:// or https://");
   }
+  if (
+    body.monthlyRevenueTarget !== undefined &&
+    (Number.isNaN(Number(body.monthlyRevenueTarget)) ||
+      Number(body.monthlyRevenueTarget) < 0)
+  ) {
+    errors.push("Monthly revenue target must be a non-negative number");
+  }
+  if (
+    body.monthlyOrdersTarget !== undefined &&
+    (Number.isNaN(Number(body.monthlyOrdersTarget)) ||
+      Number(body.monthlyOrdersTarget) < 0)
+  ) {
+    errors.push("Monthly orders target must be a non-negative number");
+  }
   return errors;
 };
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { adminApis } from "../../api/apiService";
+import { useSettings } from "../../context/SettingsContext";
 import {
   FaShoppingBag,
   FaRupeeSign,
@@ -9,6 +10,8 @@ import {
   FaUsers,
   FaPlus,
   FaPalette,
+  FaBullseye,
+  FaTrophy,
 } from "react-icons/fa";
 import SkeletonLoader from "../common/SkeletonLoader";
 
@@ -20,6 +23,7 @@ const extractCount = (payload) => {
 };
 
 const AdminOverview = ({ onNavigate }) => {
+  const { settings } = useSettings();
   const [stats, setStats] = useState(null);
   const [counts, setCounts] = useState({
     pendingReviews: 0,
@@ -141,6 +145,37 @@ const AdminOverview = ({ onNavigate }) => {
     [stats]
   );
 
+  const goalMetrics = useMemo(() => {
+    const revTarget = Number(settings.monthlyRevenueTarget) || 0;
+    const ordTarget = Number(settings.monthlyOrdersTarget) || 0;
+    const currentRev = stats?.currentMonthRevenue ?? 0;
+    const currentOrd = stats?.currentMonthOrders ?? 0;
+
+    const revPct = revTarget > 0 ? Math.min(100, Math.round((currentRev / revTarget) * 100)) : 0;
+    const ordPct = ordTarget > 0 ? Math.min(100, Math.round((currentOrd / ordTarget) * 100)) : 0;
+
+    const now = new Date();
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysRemaining = Math.max(1, daysInMonth - now.getDate() + 1);
+    const revRemaining = Math.max(0, revTarget - currentRev);
+    const dailyRunRate = Math.ceil(revRemaining / daysRemaining);
+    const monthLabel = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+
+    return {
+      revTarget,
+      ordTarget,
+      currentRev,
+      currentOrd,
+      revPct,
+      ordPct,
+      revRemaining,
+      ordRemaining: Math.max(0, ordTarget - currentOrd),
+      dailyRunRate,
+      daysRemaining,
+      monthLabel,
+    };
+  }, [settings.monthlyRevenueTarget, settings.monthlyOrdersTarget, stats]);
+
   if (loading) {
     return <SkeletonLoader type="stats" />;
   }
@@ -203,6 +238,102 @@ const AdminOverview = ({ onNavigate }) => {
             <p className="text-xs text-subtle">{card.sub}</p>
           </button>
         ))}
+      </div>
+
+      {/* Monthly Goals & Targets */}
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-border-theme space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 text-gold flex items-center justify-center">
+              <FaBullseye size={18} />
+            </div>
+            <div>
+              <h3 className="font-display text-xl font-bold text-ink">
+                Monthly Goals &amp; Targets
+              </h3>
+              <p className="text-xs text-muted">
+                {goalMetrics.monthLabel} · {goalMetrics.daysRemaining} day
+                {goalMetrics.daysRemaining === 1 ? "" : "s"} left in month
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("settings")}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Edit Targets &rarr;
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* Revenue Target */}
+          <div className="p-4 rounded-xl bg-ivory/70 border border-border-theme space-y-2.5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold text-ink">Revenue Goal</span>
+              <span className="font-bold text-primary">{goalMetrics.revPct}%</span>
+            </div>
+            <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  goalMetrics.revPct >= 100 ? "bg-emerald-600" : "bg-primary"
+                }`}
+                style={{ width: `${goalMetrics.revPct}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                <strong className="text-ink">
+                  ₹{goalMetrics.currentRev.toLocaleString("en-IN")}
+                </strong>{" "}
+                / ₹{goalMetrics.revTarget.toLocaleString("en-IN")}
+              </span>
+              {goalMetrics.revPct >= 100 ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                  <FaTrophy /> Target Achieved!
+                </span>
+              ) : goalMetrics.revTarget > 0 ? (
+                <span>
+                  Need{" "}
+                  <strong className="text-ink">
+                    ₹{goalMetrics.dailyRunRate.toLocaleString("en-IN")}/day
+                  </strong>{" "}
+                  (₹{goalMetrics.revRemaining.toLocaleString("en-IN")} left)
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Orders Target */}
+          <div className="p-4 rounded-xl bg-ivory/70 border border-border-theme space-y-2.5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-semibold text-ink">Orders Goal (Tailoring + Aari)</span>
+              <span className="font-bold text-emerald-700">{goalMetrics.ordPct}%</span>
+            </div>
+            <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-600 rounded-full transition-all duration-500"
+                style={{ width: `${goalMetrics.ordPct}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                <strong className="text-ink">{goalMetrics.currentOrd}</strong> /{" "}
+                {goalMetrics.ordTarget} orders
+              </span>
+              {goalMetrics.ordPct >= 100 ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                  <FaTrophy /> Target Achieved!
+                </span>
+              ) : goalMetrics.ordTarget > 0 ? (
+                <span>
+                  <strong className="text-ink">{goalMetrics.ordRemaining}</strong>{" "}
+                  more order{goalMetrics.ordRemaining === 1 ? "" : "s"} to go
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Order Status Breakdown */}

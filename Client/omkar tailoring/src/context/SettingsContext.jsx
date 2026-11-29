@@ -4,25 +4,31 @@ import { webApis } from "../api/apiService";
 const DEFAULT_SETTINGS = {
   shopName: "Omkar Ladies Tailors",
   tagline: "Exclusive Ladies Custom Stitching & Bridal Wear",
-  phone: "+91 98765 43210",
-  whatsapp: "919876543210",
-  email: "info@omkartailors.com",
-  address: "Vinay Nagar, Bangalore, Karnataka",
-  mapEmbedUrl: "",
+  phone: "+91 99863 68489",
+  whatsapp: "+91 99863 68489",
+  email: "sujatalakmanahalli@gmail.com",
+  address: "Madihal, Near Gayakwad Hall, Dharwad",
+  mapEmbedUrl: "https://maps.google.com/maps?q=15.469790,75.020791&z=16&output=embed",
   workingHours: "Mon - Sat: 10:00 AM - 8:00 PM",
+  monthlyRevenueTarget: 75000,
+  monthlyOrdersTarget: 50,
 };
 
 const SettingsContext = createContext({
   settings: DEFAULT_SETTINGS,
   loading: true,
-  refreshSettings: () => {},
+  refreshSettings: () => { },
 });
 
 const mergeSettings = (data) => {
   if (!data || typeof data !== "object") return DEFAULT_SETTINGS;
   const merged = { ...DEFAULT_SETTINGS };
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    if (typeof data[key] === "string" && data[key].trim() !== "") {
+    if (typeof DEFAULT_SETTINGS[key] === "number") {
+      if (typeof data[key] === "number" && !Number.isNaN(data[key]) && data[key] >= 0) {
+        merged[key] = data[key];
+      }
+    } else if (typeof data[key] === "string" && data[key].trim() !== "") {
       merged[key] = data[key].trim();
     }
   }

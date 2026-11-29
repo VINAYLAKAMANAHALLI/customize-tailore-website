@@ -34,6 +34,8 @@ export const updateSettings = asyncHandler(async (req, res) => {
     "address",
     "mapEmbedUrl",
     "workingHours",
+    "monthlyRevenueTarget",
+    "monthlyOrdersTarget",
   ];
   const updates = {};
   for (const field of allowedFields) {

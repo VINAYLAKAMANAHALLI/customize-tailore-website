@@ -87,31 +87,56 @@ export const getOverviewStats = asyncHandler(async (req, res) => {
     return res.json(cached);
   }
 
-  const [agg] = await Order.aggregate([
-    {
-      $group: {
-        _id: null,
-        totalOrders: { $sum: 1 },
-        pendingOrders: {
-          $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] },
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const [[agg], [monthOrderAgg], [monthEmbAgg]] = await Promise.all([
+    Order.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          pendingOrders: {
+            $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] },
+          },
+          cuttingOrders: {
+            $sum: { $cond: [{ $eq: ["$status", "Cutting"] }, 1, 0] },
+          },
+          stitchingOrders: {
+            $sum: { $cond: [{ $eq: ["$status", "Stitching"] }, 1, 0] },
+          },
+          readyOrders: {
+            $sum: { $cond: [{ $eq: ["$status", "Ready"] }, 1, 0] },
+          },
+          deliveredOrders: {
+            $sum: { $cond: [{ $eq: ["$status", "Delivered"] }, 1, 0] },
+          },
+          totalRevenue: { $sum: { $ifNull: ["$price", 0] } },
+          totalCollected: { $sum: { $ifNull: ["$advance", 0] } },
+          totalPending: { $sum: { $ifNull: ["$balance", 0] } },
         },
-        cuttingOrders: {
-          $sum: { $cond: [{ $eq: ["$status", "Cutting"] }, 1, 0] },
-        },
-        stitchingOrders: {
-          $sum: { $cond: [{ $eq: ["$status", "Stitching"] }, 1, 0] },
-        },
-        readyOrders: {
-          $sum: { $cond: [{ $eq: ["$status", "Ready"] }, 1, 0] },
-        },
-        deliveredOrders: {
-          $sum: { $cond: [{ $eq: ["$status", "Delivered"] }, 1, 0] },
-        },
-        totalRevenue: { $sum: { $ifNull: ["$price", 0] } },
-        totalCollected: { $sum: { $ifNull: ["$advance", 0] } },
-        totalPending: { $sum: { $ifNull: ["$balance", 0] } },
       },
-    },
+    ]),
+    Order.aggregate([
+      { $match: { createdAt: { $gte: startOfMonth } } },
+      {
+        $group: {
+          _id: null,
+          orders: { $sum: 1 },
+          revenue: { $sum: { $ifNull: ["$price", 0] } },
+        },
+      },
+    ]),
+    EmbroideryOrder.aggregate([
+      { $match: { createdAt: { $gte: startOfMonth } } },
+      {
+        $group: {
+          _id: null,
+          orders: { $sum: 1 },
+          revenue: { $sum: { $ifNull: ["$price", 0] } },
+        },
+      },
+    ]),
   ]);
 
   const cuttingOrders = agg?.cuttingOrders || 0;
@@ -128,6 +153,8 @@ export const getOverviewStats = asyncHandler(async (req, res) => {
     totalRevenue: agg?.totalRevenue || 0,
     totalCollected: agg?.totalCollected || 0,
     totalPending: agg?.totalPending || 0,
+    currentMonthOrders: (monthOrderAgg?.orders || 0) + (monthEmbAgg?.orders || 0),
+    currentMonthRevenue: (monthOrderAgg?.revenue || 0) + (monthEmbAgg?.revenue || 0),
   };
 
   cache.set(cacheKey, stats, 30);

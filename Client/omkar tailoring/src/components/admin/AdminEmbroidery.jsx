@@ -4,6 +4,7 @@ import { adminApis } from "../../api/apiService";
 import { exportToCsv } from "../../utils/validators";
 import Pagination from "../common/Pagination";
 import SkeletonLoader from "../common/SkeletonLoader";
+import OrderCreatedModal from "./OrderCreatedModal";
 import {
   FaPlus,
   FaTrash,
@@ -109,6 +110,15 @@ const AdminEmbroidery = () => {
   const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [createdOrderModal, setCreatedOrderModal] = useState(null);
+  const [autoWhatsApp, setAutoWhatsApp] = useState(
+    () => localStorage.getItem("omkar_auto_wa_create") === "true"
+  );
+
+  const handleToggleAutoWhatsApp = (checked) => {
+    setAutoWhatsApp(checked);
+    localStorage.setItem("omkar_auto_wa_create", String(checked));
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -296,8 +306,22 @@ const AdminEmbroidery = () => {
         toast.success("Embroidery order updated");
         fetchEmbroideryOrders();
       } else {
-        await adminApis.createEmbroidery(payload);
+        const res = await adminApis.createEmbroidery(payload);
         toast.success("Embroidery order created");
+        const rawOrder = res.data?.order || res.data;
+        if (rawOrder) {
+          const matchedCustomer =
+            customers.find((c) => c._id === (rawOrder.customer?._id || rawOrder.customer)) ||
+            (typeof rawOrder.customer === "object" ? rawOrder.customer : null);
+          const enrichedOrder = {
+            ...rawOrder,
+            customer: matchedCustomer,
+          };
+          setCreatedOrderModal(enrichedOrder);
+          if (autoWhatsApp) {
+            handleWhatsAppShare(enrichedOrder);
+          }
+        }
         if (page !== 1) {
           setPage(1);
         } else {
@@ -317,10 +341,35 @@ const AdminEmbroidery = () => {
   const handleStatusChange = async (id, status) => {
     try {
       await adminApis.updateEmbroideryStatus(id, status);
-      toast.success(`Status updated to ${status}`);
+      const targetItem = items.find((item) => item._id === id);
       setItems((prev) =>
         prev.map((item) => (item._id === id ? { ...item, status } : item))
       );
+      if (status === "Ready" && targetItem) {
+        const updatedItem = { ...targetItem, status: "Ready" };
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium">
+                Marked Ready! Notify {updatedItem.customer?.name || "customer"}?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  handleWhatsAppShare(updatedItem);
+                }}
+                className="px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 shrink-0"
+              >
+                WhatsApp
+              </button>
+            </div>
+          ),
+          { duration: 6000 }
+        );
+      } else {
+        toast.success(`Status updated to ${status}`);
+      }
     } catch {
       toast.error("Failed to update status");
     }
@@ -371,7 +420,9 @@ const AdminEmbroidery = () => {
     const delivery = item.deliveryDate
       ? new Date(item.deliveryDate).toLocaleDateString("en-IN")
       : "To be confirmed";
-    const trackUrl = `${window.location.origin}/track-order`;
+    const trackUrl = `${window.location.origin}/track-order?id=${encodeURIComponent(
+      trackingId
+    )}`;
 
     return [
       `*Omkar Ladies Tailoring — ${item.workType || "Embroidery"} Invoice*`,
@@ -1247,6 +1298,17 @@ const AdminEmbroidery = () => {
         totalPages={pagination.totalPages}
         onPageChange={setPage}
         onLimitChange={handleLimitChange}
+      />
+      {/* Embroidery Order Created Confirmation & Auto-Dispatch Modal */}
+      <OrderCreatedModal
+        order={createdOrderModal}
+        isEmbroidery={true}
+        autoWhatsApp={autoWhatsApp}
+        onToggleAutoWhatsApp={handleToggleAutoWhatsApp}
+        onWhatsApp={handleWhatsAppShare}
+        onPrint={handlePrintInvoice}
+        onCopy={handleCopyInvoice}
+        onClose={() => setCreatedOrderModal(null)}
       />
     </div>
   );
